@@ -6,7 +6,13 @@
   },
   "typesVersions": {
     "*": {
-      "*": ["./src/*"]
+      "*": [
+        "./src/*"
+      ]
     }
+  },
+  "devDependencies": {
+    "@unocss/core": "66.1.1",
+    "@unocss/preset-uno": "66.1.1"
   }
 }
