@@ -252,14 +252,7 @@ watch(
   border: 1px solid rgb(var(--primary-color) / 0.16);
   border-radius: 24px;
   padding: 20px;
-  background:
-    radial-gradient(circle at top right, rgb(var(--primary-color) / 0.16), transparent 36%),
-    linear-gradient(
-      145deg,
-      rgb(var(--primary-50-color) / 0.94),
-      rgb(var(--primary-100-color) / 0.82) 55%,
-      rgb(var(--container-bg-color)) 100%
-    );
+  background: rgb(var(--primary-50-color) / 0.94);
   box-shadow: 0 18px 40px rgb(var(--primary-color) / 0.08);
 }
 
@@ -300,7 +293,7 @@ watch(
 }
 
 .invite-keyword-mark {
-  background: linear-gradient(135deg, rgb(var(--primary-color) / 0.16), rgb(var(--primary-200-color) / 0.18));
+  background: rgb(var(--primary-100-color) / 0.7);
 }
 
 .invite-step-copy {
@@ -361,7 +354,7 @@ watch(
   font-size: 12px;
   font-weight: 700;
   color: #fff;
-  background: linear-gradient(135deg, rgb(var(--primary-color)), rgb(var(--primary-700-color)));
+  background: rgb(var(--primary-color));
 }
 
 @media (max-width: 900px) {

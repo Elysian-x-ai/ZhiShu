@@ -47,3 +47,16 @@ No secrets or generated artifacts are staged. The Vite build output remains igno
 - Run authenticated route checks with a valid test token and the backend dependencies available.
 - Resolve the existing lint backlog separately; this verification pass did not refactor unrelated application logic.
 - The detector's `transition: width` warning predates this redesign and was left unchanged.
+
+## Final Fixes
+
+- Converted the conversation sidebar filters to accessible tab buttons with `role="tab"`, selected state, native keyboard behavior, and visible focus styling.
+- Removed remaining registration-page gradients and retained hierarchy with solid theme tokens.
+- Updated reference preview loading, empty, and error panels to use container, text, and warning theme tokens across light and dark modes.
+- Reworded the usage monitor guidance around immediate effect without exposing an internal configuration filename.
+
+### Final Fix Verification
+
+- `cd frontend && pnpm typecheck` — pass
+- `cd frontend && pnpm build` — pass
+- `git diff --check` — pass

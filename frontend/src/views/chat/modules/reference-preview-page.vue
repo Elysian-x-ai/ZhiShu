@@ -179,7 +179,8 @@ watch(
 
 <style scoped lang="scss">
 .preview-page-state {
-  @apply flex min-h-220px flex-col items-center justify-center gap-4 rounded-12px bg-white text-stone-500;
+  @apply flex min-h-220px flex-col items-center justify-center gap-4 rounded-12px bg-container text-base-text;
+  color: rgb(var(--base-text-color) / 0.7);
 }
 
 .reference-preview-page {
@@ -189,7 +190,7 @@ watch(
 }
 
 .preview-page-empty {
-  @apply rounded-12px bg-white py-10;
+  @apply rounded-12px bg-container py-10 text-base-text;
 }
 
 .preview-page-shell {
@@ -203,6 +204,9 @@ watch(
 }
 
 .preview-page-tip {
-  @apply rounded-12px border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700;
+  @apply rounded-12px px-4 py-3 text-sm;
+  border: 1px solid rgb(var(--warning-color) / 0.45);
+  background: rgb(var(--warning-color) / 0.1);
+  color: rgb(var(--warning-color));
 }
 </style>

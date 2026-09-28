@@ -89,8 +89,15 @@ function formatDate(dateStr?: string) {
     </div>
 
     <!-- Tabs -->
-    <div class="mx-4 mb-2 flex rounded-lg bg-[rgb(var(--border-color)/0.15)] p-0.5 dark:bg-[#FFFFFF0A]">
-      <div
+    <div
+      class="mx-4 mb-2 flex rounded-lg bg-[rgb(var(--border-color)/0.15)] p-0.5 dark:bg-[#FFFFFF0A]"
+      role="tablist"
+      aria-label="对话筛选"
+    >
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'active'"
         class="flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center text-12px font-500 transition-all"
         :class="activeTab === 'active'
           ? 'bg-white text-[rgb(var(--primary-color))] shadow-sm dark:bg-[#FFFFFF14] dark:text-(--primary-color)'
@@ -98,8 +105,11 @@ function formatDate(dateStr?: string) {
         @click="setActiveTab('active')"
       >
         活跃
-      </div>
-      <div
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'archived'"
         class="flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center text-12px font-500 transition-all"
         :class="activeTab === 'archived'
           ? 'bg-white text-[rgb(var(--primary-color))] shadow-sm dark:bg-[#FFFFFF14] dark:text-(--primary-color)'
@@ -107,7 +117,7 @@ function formatDate(dateStr?: string) {
         @click="setActiveTab('archived')"
       >
         已归档
-      </div>
+      </button>
     </div>
 
     <div class="mx-4 mb-3 rounded-xl border border-#e8ebf0 bg-white/80 px-3 py-2.5 dark:border-#ffffff12 dark:bg-#ffffff05">
@@ -199,6 +209,11 @@ function formatDate(dateStr?: string) {
 <style scoped>
 .conversation-sidebar {
   z-index: 10;
+}
+
+.conversation-sidebar [role='tab']:focus-visible {
+  outline: 2px solid rgb(var(--primary-color));
+  outline-offset: 1px;
 }
 
 .session-list-enter-active,

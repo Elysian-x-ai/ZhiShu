@@ -271,7 +271,7 @@ onMounted(() => {
         </div>
       <NSpin :show="rateLimitLoading">
         <div class="mb-4 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container px-4 py-3 text-xs text-base-text opacity-75">
-          这里集中管理聊天消息、LLM 全网 Token 预算，以及 Embedding 上传/查询两条链路的运行时限流配置。保存后对新请求立即生效，无需改 `application.yml`。
+          这里集中管理聊天消息、LLM 全网 Token 预算，以及 Embedding 上传/查询两条链路的运行时限流配置。保存后对新请求立即生效。
         </div>
 
         <div v-if="rateLimits" class="grid gap-4 xl:grid-cols-2">
