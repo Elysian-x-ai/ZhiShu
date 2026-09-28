@@ -22,4 +22,9 @@ Status: complete
 
 ## Notes
 
-The remaining `PaiSmart` placeholder in the unrelated theme drawer was outside this task's listed login/register surfaces. The dead login module source files remain in place but are unreachable because their route and module-map entries were removed.
+The dead login module source files remain in place but are unreachable because their route and module-map entries were removed.
+
+## Follow-up Fix
+
+- Updated the reachable theme drawer watermark placeholder from `PaiSmart` to `知枢 ZhiShu`.
+- Re-ran typecheck, production build, and `git diff --check` after the fix.
