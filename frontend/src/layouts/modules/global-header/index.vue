@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useFullscreen } from '@vueuse/core';
 import { useRoute } from 'vue-router';
+import { GLOBAL_HEADER_MENU_ID } from '@/constants/app';
 import { useAppStore } from '@/store/modules/app';
 import { useThemeStore } from '@/store/modules/theme';
 import GlobalSearch from '../global-search/index.vue';
@@ -41,8 +42,10 @@ const pageContext = computed(() => ({
       />
       <GlobalLogo class="global-header__logo h-full w-auto" :show-title="!appStore.isMobile" />
       <PageContext v-bind="pageContext" />
+      <div :id="GLOBAL_HEADER_MENU_ID" class="min-w-0 flex-1" aria-label="Primary navigation"></div>
     </div>
     <div class="h-full flex shrink-0 items-center gap-4px sm:gap-8px">
+      <div id="header-extra" class="h-full flex items-center"></div>
       <GlobalSearch />
       <FullScreen v-if="!appStore.isMobile" :full="isFullscreen" @click="toggle" />
       <LangSwitch

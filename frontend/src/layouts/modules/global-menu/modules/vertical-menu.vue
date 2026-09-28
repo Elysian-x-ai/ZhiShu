@@ -116,8 +116,8 @@ watch(
 
 :deep(.n-menu-item-group-title) {
   padding: 18px 16px 8px;
-  color: rgb(var(--base-text-color) / 0.5);
-  font-size: 11px;
+  color: rgb(var(--base-text-color) / 0.72);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;

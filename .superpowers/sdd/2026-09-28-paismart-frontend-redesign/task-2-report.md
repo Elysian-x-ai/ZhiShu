@@ -20,3 +20,8 @@
 ## Scope note
 
 Other views still contain legacy `header-extra` teleports and are outside Task 2's file scope; those controls should be moved into their page-local toolbars in the later workspace tasks described by the redesign plan.
+
+## Compatibility Fix
+
+- Restored stable `header-extra` and `GLOBAL_HEADER_MENU_ID` mount elements in the redesigned header. Existing page toolbars and horizontal or mixed menu modes can continue to teleport into their expected targets.
+- Raised grouped navigation label contrast to 72% and 12px for improved readability.
