@@ -1,6 +1,6 @@
 <script setup lang="tsx">
 import type { UploadFileInfo } from 'naive-ui';
-import { NButton, NEllipsis, NModal, NPopconfirm, NProgress, NTag, NUpload } from 'naive-ui';
+import { NButton, NEllipsis, NModal, NPopover, NPopconfirm, NProgress, NTag, NUpload } from 'naive-ui';
 import type { FlatResponseData } from '@sa/axios';
 import { uploadAccept } from '@/constants/common';
 import { UploadStatus } from '@/enum';
@@ -8,6 +8,7 @@ import SvgIcon from '@/components/custom/svg-icon.vue';
 import FilePreview from '@/components/custom/file-preview.vue';
 import UploadDialog from './modules/upload-dialog.vue';
 import SearchDialog from './modules/search-dialog.vue';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -120,22 +121,33 @@ const { columns, columnChecks, data, getData, loading, mobilePagination } = useT
       render: row => fileSize(row.totalSize)
     },
     {
-      key: 'estimatedEmbeddingTokens',
-      title: '预估向量化',
-      width: 160,
-      render: row => renderEstimatedEmbeddingUsage(row)
-    },
-    {
-      key: 'actualEmbeddingTokens',
-      title: '实际向量化',
-      width: 160,
-      render: row => renderActualEmbeddingUsage(row)
-    },
-    {
       key: 'status',
-      title: '上传状态',
-      width: 100,
-      render: row => renderStatus(row.status, row.progress)
+      title: '状态',
+      width: 150,
+      render: row => renderOutcomeStatus(row)
+    },
+    {
+      key: 'vectorizationStatus',
+      title: '处理详情',
+      width: 112,
+      render: row => (
+        <NPopover trigger="click" placement="bottom-start">
+          {{
+            trigger: () => (
+              <NButton size="tiny" quaternary type="primary">
+                查看详情
+              </NButton>
+            ),
+            default: () => (
+              <div class="w-240px text-12px leading-20px">
+                <div class="mb-6px font-600">处理详情</div>
+                <div>{renderEstimatedEmbeddingUsage(row)}</div>
+                <div class="mt-6px">{renderActualEmbeddingUsage(row)}</div>
+              </div>
+            )
+          }}
+        </NPopover>
+      )
     },
     {
       key: 'orgTagName',
@@ -283,6 +295,20 @@ function renderStatus(status: UploadStatus, percentage: number) {
   if (status === UploadStatus.Completed) return <NTag type="success">已完成</NTag>;
   else if (status === UploadStatus.Break) return <NTag type="error">上传中断</NTag>;
   return <NProgress percentage={percentage} processing />;
+}
+
+function renderOutcomeStatus(row: Api.KnowledgeBase.UploadTask) {
+  return (
+    <div class="flex flex-col items-start gap-4px">
+      {renderStatus(row.status, row.progress)}
+      {row.status === UploadStatus.Completed && row.vectorizationStatus === 'FAILED' ? (
+        <NTag size="small" type="error">处理失败</NTag>
+      ) : null}
+      {row.status === UploadStatus.Completed && isVectorizationProcessing(row) ? (
+        <NTag size="small" type="info">处理中</NTag>
+      ) : null}
+    </div>
+  );
 }
 
 function renderEstimatedEmbeddingUsage(row: Api.KnowledgeBase.UploadTask) {
@@ -511,20 +537,25 @@ async function onBeforeUpload(
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-hidden lt-sm:overflow-auto">
-    <NCard title="文件列表" :bordered="false" size="small" class="sm:flex-1-hidden card-wrapper">
-      <template #header-extra>
-        <TableHeaderOperation v-model:columns="columnChecks" :loading="loading" @add="handleUpload" @refresh="getList">
-          <template #prefix>
-            <NButton size="small" ghost type="primary" @click="handleSearch">
-              <template #icon>
-                <icon-ic-round-search class="text-icon" />
-              </template>
-              检索知识库
-            </NButton>
-          </template>
-        </TableHeaderOperation>
-      </template>
+  <PageFrame title="知识库" description="管理可检索文档、上传进度和处理结果" icon="carbon:document-library">
+    <template #toolbar>
+      <NButton size="small" ghost type="primary" @click="handleSearch">
+        <template #icon><icon-ic-round-search class="text-icon" /></template>
+        检索知识库
+      </NButton>
+      <NButton size="small" type="primary" @click="handleUpload">
+        <template #icon><icon-ic-round-plus class="text-icon" /></template>
+        上传文件
+      </NButton>
+    </template>
+    <section class="min-h-0 flex flex-1 flex-col overflow-hidden rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container px-12px py-12px sm:px-16px">
+      <div class="mb-12px flex flex-wrap items-center justify-between gap-8px">
+        <div>
+          <h2 class="m-0 text-16px font-600">文件列表</h2>
+          <p class="m-0 mt-2px text-12px text-base-text opacity-70">上传状态和可用性会在这里持续更新</p>
+        </div>
+        <TableHeaderOperation v-model:columns="columnChecks" :loading="loading" :addable="false" @refresh="getList" />
+      </div>
       <NDataTable
         striped
         :columns="columns"
@@ -538,7 +569,7 @@ async function onBeforeUpload(
         :pagination="mobilePagination"
         class="sm:h-full"
       />
-    </NCard>
+    </section>
     <UploadDialog v-model:visible="uploadVisible" />
     <SearchDialog v-model:visible="searchVisible" />
 
@@ -553,7 +584,7 @@ async function onBeforeUpload(
         />
       </div>
     </NModal>
-  </div>
+  </PageFrame>
 </template>
 
 <style scoped lang="scss">

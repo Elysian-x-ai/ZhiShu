@@ -414,6 +414,11 @@ declare namespace App {
       };
       route: Record<I18nRouteKey, string>;
       page: {
+        knowledgeBase: {
+          title: string;
+          description: string;
+          advancedSearch: string;
+        };
         login: {
           common: {
             loginOrRegister: string;

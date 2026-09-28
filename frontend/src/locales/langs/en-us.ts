@@ -175,6 +175,11 @@ const local: App.I18n.Schema = {
     'recharge-manage': 'Recharge Management'
   },
   page: {
+    knowledgeBase: {
+      title: 'Knowledge Base',
+      description: 'Manage searchable documents, upload progress, and processing outcomes',
+      advancedSearch: 'Advanced search'
+    },
     login: {
       common: {
         loginOrRegister: 'Login / Register',

@@ -73,16 +73,6 @@ watch(visible, () => {
       :show-feedback="false"
     >
       <NGrid>
-        <NFormItemGi label="topK" path="topK" class="pr-24px" span="6">
-          <NInputNumber
-            v-model:value="model.topK"
-            placeholder="请输入topK"
-            clearable
-            :min="1"
-            :precision="0"
-            :step="10"
-          />
-        </NFormItemGi>
         <NFormItemGi label="关键字" path="query" class="pr-24px" span="12">
           <NInput v-model:value="model.query" placeholder="请输入关键字" clearable />
         </NFormItemGi>
@@ -104,6 +94,15 @@ watch(visible, () => {
         </NFormItemGi>
       </NGrid>
     </NForm>
+    <NCollapse class="mb-12px" arrow-placement="right">
+      <NCollapseItem title="高级搜索" name="advanced">
+        <NForm :model="model" label-placement="left" :label-width="80" inline :show-feedback="false">
+          <NFormItem label="返回条数" path="topK">
+            <NInputNumber v-model:value="model.topK" :min="1" :precision="0" :step="10" class="w-160px" />
+          </NFormItem>
+        </NForm>
+      </NCollapseItem>
+    </NCollapse>
     <NSpin :show="loading">
       <NEmpty v-if="list.length === 0" description="暂无数据" class="py-100px" />
       <NScrollbar v-else class="max-h-500px">
@@ -125,13 +124,6 @@ watch(visible, () => {
               :patterns="patterns"
             />
             <span v-else>{{ item.textContent }}</span>
-            <NTag
-              :bordered="false"
-              draggable
-              class="absolute right-0 top-0 bg-[rgb(var(--primary-color)/.9)] color-white hover:bg-transparent hover:color-transparent"
-            >
-              Score: {{ item.score }}
-            </NTag>
           </div>
           <template #footer>
             <span>来源：{{ item.fileName }}</span>

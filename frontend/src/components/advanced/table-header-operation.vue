@@ -40,7 +40,7 @@ function refresh() {
 </script>
 
 <template>
-  <NSpace :align="itemAlign" wrap justify="end" class="lt-sm:w-200px">
+  <NSpace :align="itemAlign" wrap justify="end" class="max-w-full lt-sm:w-full">
     <slot name="prefix"></slot>
     <slot name="default">
       <NButton v-if="addable" size="small" ghost type="primary" @click="add">

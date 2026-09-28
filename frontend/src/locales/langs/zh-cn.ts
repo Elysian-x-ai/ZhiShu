@@ -175,6 +175,11 @@ const local: App.I18n.Schema = {
     'recharge-manage': '充值管理'
   },
   page: {
+    knowledgeBase: {
+      title: '知识库',
+      description: '管理可检索文档、上传进度和处理结果',
+      advancedSearch: '高级搜索'
+    },
     login: {
       common: {
         loginOrRegister: '登录 / 注册',
