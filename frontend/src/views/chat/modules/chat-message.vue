@@ -355,9 +355,9 @@ async function handleSourceFileClick(fileInfo: {
 </script>
 
 <template>
-  <div class="mb-8 flex-col gap-2">
-    <div v-if="msg.role === 'user'" class="flex items-center gap-4">
-      <NAvatar class="bg-success">
+  <article class="chat-message mb-8 flex-col gap-2">
+    <div v-if="msg.role === 'user'" class="flex items-center gap-3">
+      <NAvatar class="message-avatar bg-success">
         <SvgIcon icon="ph:user-circle" class="text-icon-large color-white" />
       </NAvatar>
       <div class="flex-col gap-1">
@@ -365,8 +365,8 @@ async function handleSourceFileClick(fileInfo: {
         <NText class="text-3 color-gray-500">{{ formatDate(msg.timestamp) }}</NText>
       </div>
     </div>
-    <div v-else class="flex items-center gap-4">
-      <NAvatar class="bg-primary">
+    <div v-else class="flex items-center gap-3">
+      <NAvatar class="message-avatar bg-primary">
         <SystemLogo class="text-6 text-white" />
       </NAvatar>
       <div class="flex-col gap-1">
@@ -395,7 +395,7 @@ async function handleSourceFileClick(fileInfo: {
       {{ msg.content || '服务器繁忙，请稍后再试' }}
     </NText>
     <div v-else-if="msg.role === 'assistant'" class="mt-2 pl-12" @click="handleContentClick">
-      <VueMarkdownIt :content="content" />
+      <div class="markdown-surface"><VueMarkdownIt :content="content" /></div>
     </div>
     <NText v-else-if="msg.role === 'user'" class="ml-12 mt-2 text-4">{{ content }}</NText>
     <NDivider class="ml-12 w-[calc(100%-3rem)] mb-0! mt-2!" />
@@ -432,7 +432,7 @@ async function handleSourceFileClick(fileInfo: {
         </template>
       </NButton>
     </div>
-  </div>
+  </article>
 </template>
 
 <style scoped lang="scss">
@@ -484,5 +484,47 @@ async function handleSourceFileClick(fileInfo: {
 .tool-event--failed {
   border-color: rgb(208 48 80 / 0.25);
   color: #d03050;
+}
+
+.chat-message {
+  color: rgb(var(--text-color));
+}
+
+.message-avatar {
+  flex: 0 0 auto;
+}
+
+.markdown-surface {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: rgb(var(--text-color));
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.markdown-surface :deep(pre) {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+}
+
+.markdown-surface :deep(a) {
+  color: rgb(var(--zhishu-primary-color));
+}
+
+@media (max-width: 560px) {
+  .chat-message {
+    margin-bottom: 24px;
+  }
+
+  .chat-message :deep(.ml-12),
+  .chat-message :deep(.pl-12) {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  .chat-message :deep(.w-\[calc\(100\%-3rem\)\]) {
+    width: 100%;
+  }
 }
 </style>

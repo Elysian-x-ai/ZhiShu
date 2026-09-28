@@ -375,7 +375,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative shrink-0 bg-white px-4 pb-3 pt-2 dark:bg-[#1c1c1c]">
+  <div class="chat-composer relative shrink-0 bg-white px-4 pb-3 pt-2 dark:bg-[#1c1c1c]">
     <div
       class="pointer-events-none absolute inset-x-0 h-6 from-white/95 to-transparent bg-gradient-to-t -top-6 dark:from-[#1c1c1c]/95"
     />
@@ -385,7 +385,7 @@ onUnmounted(() => {
       <textarea
         ref="inputRef"
         v-model.trim="input.message"
-        placeholder="给 派聪明 发送消息，Enter 发送，Shift+Enter 换行"
+        placeholder="输入问题，Enter 发送"
         class="max-h-32 min-h-6 w-full flex-1 resize-none border-none bg-transparent py-1 text-14px color-#333 caret-[rgb(var(--primary-color))] outline-none placeholder:text-#bbb dark:color-#e1e1e1 dark:placeholder:text-#555"
         @keydown="handShortcut"
       />
@@ -420,7 +420,7 @@ onUnmounted(() => {
           {{ cooldownText }}
         </span>
       </div>
-      <span class="text-11px color-#bbb">Shift+Enter 换行</span>
+      <span class="text-11px color-#bbb">Shift + Enter 换行</span>
     </div>
   </div>
 </template>
@@ -435,6 +435,10 @@ onUnmounted(() => {
     border-color 0.18s ease,
     box-shadow 0.18s ease,
     background-color 0.18s ease;
+}
+
+.chat-composer {
+  border-top: 1px solid rgb(var(--zhishu-border-color) / 0.75);
 }
 
 .chat-input-shell:focus-within {

@@ -144,7 +144,7 @@ watch(
 </script>
 
 <template>
-  <div class="flex-col gap-4">
+  <div class="reference-preview-page flex-col gap-4">
     <div v-if="loading && !hasPreviewTarget" class="preview-page-state">
       <NSpin size="large" />
       <span>正在加载引用详情...</span>
@@ -182,12 +182,24 @@ watch(
   @apply flex min-h-220px flex-col items-center justify-center gap-4 rounded-12px bg-white text-stone-500;
 }
 
+.reference-preview-page {
+  min-height: 100%;
+  padding: 12px;
+  background: rgb(var(--zhishu-canvas-color));
+}
+
 .preview-page-empty {
   @apply rounded-12px bg-white py-10;
 }
 
 .preview-page-shell {
   @apply flex min-h-0 flex-col gap-3;
+}
+
+@media (max-width: 560px) {
+  .reference-preview-page {
+    padding: 6px;
+  }
 }
 
 .preview-page-tip {
