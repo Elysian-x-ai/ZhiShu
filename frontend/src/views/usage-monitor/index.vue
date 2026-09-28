@@ -519,7 +519,9 @@ onMounted(() => {
 }
 
 .summary-card.is-alert {
-  @apply border-warning-200 bg-warning-50;
+  border-color: rgb(var(--warning-color) / 0.6);
+  background: rgb(var(--container-bg-color));
+  color: rgb(var(--base-text-color));
 }
 
 .summary-label {

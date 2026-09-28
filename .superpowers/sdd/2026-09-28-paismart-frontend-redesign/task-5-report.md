@@ -32,3 +32,4 @@ The shared frame and responsive layouts should be checked in the running admin s
 - Derived table scroll widths from the currently visible column definitions instead of fixed desktop minimums.
 - Replaced light-only provider and usage surfaces with container, border, text, and palette tokens that follow dark mode.
 - Follow-up verification passed: `git diff --check`, `cd frontend && pnpm typecheck`, and `cd frontend && pnpm build`.
+- Corrected the usage alert summary to retain warning emphasis with theme-aware border, container, and text colors in dark mode.
