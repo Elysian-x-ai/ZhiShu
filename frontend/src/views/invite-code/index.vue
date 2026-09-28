@@ -9,6 +9,7 @@ import {
   fetchGetInviteCodeList,
   fetchUpdateInviteCode
 } from '@/service/api';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const appStore = useAppStore();
 
@@ -384,16 +385,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-auto">
-    <NCard
-      title="邀请码管理"
-      :bordered="false"
-      size="small"
-      class="sm:flex-1-hidden card-wrapper"
-      content-class="flex-col-stretch min-h-0 sm:h-full"
-    >
-      <template #header-extra>
-        <NSpace :size="12" align="center" wrap>
+  <PageFrame title="邀请码管理" description="创建、筛选和停用注册邀请码" icon="carbon:send-alt">
+    <template #toolbar>
+      <NSpace :size="8" align="center" wrap>
           <NSelect
             v-model:value="filterStatus"
             :options="enabledOptions"
@@ -408,20 +402,16 @@ onMounted(() => {
             已选择 {{ checkedRowKeys.length }} 个邀请码，确认删除吗？
           </NPopconfirm>
           <NButton @click="getData">刷新</NButton>
-        </NSpace>
-      </template>
-
-      <div class="mb-4 text-13px text-#8a6b43">
-        邀请码留空时，后端会自动生成 16 位随机码；批量创建时会连续生成多条随机邀请码，默认长期有效。
-      </div>
-
-      <div class="min-h-0 sm:flex-1">
+      </NSpace>
+    </template>
+    <section class="min-h-0 flex flex-1 flex-col overflow-hidden rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container">
+      <div class="min-h-0 flex-1 overflow-auto">
         <NDataTable
           :columns="columns"
           :data="data"
           size="small"
           :flex-height="!appStore.isMobile"
-          :scroll-x="1100"
+          :scroll-x="Math.max(900, columns.length * 105)"
           :loading="loading"
           remote
           :row-key="row => row.id"
@@ -431,7 +421,7 @@ onMounted(() => {
           @update:checked-row-keys="handleCheck"
         />
       </div>
-    </NCard>
+    </section>
 
     <NModal
       v-model:show="visible"
@@ -474,7 +464,7 @@ onMounted(() => {
         </NSpace>
       </template>
     </NModal>
-  </div>
+  </PageFrame>
 </template>
 
 <style scoped></style>

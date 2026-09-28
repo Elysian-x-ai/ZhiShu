@@ -1,6 +1,7 @@
 <script setup lang="tsx">
 import { onMounted, ref } from 'vue';
-import { NButton, NCard, NEmpty } from 'naive-ui';
+import { NButton, NEmpty } from 'naive-ui';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const modelProvidersLoading = ref(false);
 const modelProvidersSaving = ref(false);
@@ -114,19 +115,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-auto">
-    <NCard :bordered="false" size="small" class="card-wrapper">
-      <template #header>模型 Provider 配置</template>
-      <template #header-extra>
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-stone-400">LLM 保存后新请求立即生效，Embedding 暂不允许危险直切</span>
-        </div>
-      </template>
-
+  <PageFrame title="模型服务" description="配置聊天与向量模型的接入方式" icon="carbon:machine-learning-model">
+    <section class="min-w-0">
       <NSpin :show="modelProvidersLoading">
-        <div class="mb-4 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-500">
-          这里管理平台代付的模型接入配置。API Key 输入为空时保留现有密钥，不会回显明文。Embedding 如果切换 active provider，后端会拦截需要重嵌入的危险变更。
-        </div>
+        <p class="mb-16px text-13px text-base-text opacity-70">API Key 留空会保留现有密钥；更换 Embedding 服务可能需要重新生成向量。</p>
 
         <div v-if="modelProviders" class="grid gap-4">
           <div class="provider-scope">
@@ -239,13 +231,13 @@ onMounted(() => {
         </div>
         <NEmpty v-else size="small" description="暂未加载到模型配置" />
       </NSpin>
-    </NCard>
-  </div>
+    </section>
+  </PageFrame>
 </template>
 
 <style scoped lang="scss">
 .provider-scope {
-  @apply rounded-3xl border border-stone-200 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.94))] p-5 shadow-sm;
+  @apply rounded-8px border border-stone-200 bg-container p-5;
 }
 
 .provider-scope-header {

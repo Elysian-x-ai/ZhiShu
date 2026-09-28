@@ -2,6 +2,7 @@
 import type { NScrollbar } from 'naive-ui';
 import { VueMarkdownItProvider } from '@/vendor/vue-markdown-shiki';
 import ChatMessage from '../chat/modules/chat-message.vue';
+import PageFrame from '@/components/common/page-frame.vue';
 
 defineOptions({
   name: 'ChatHistory'
@@ -64,11 +65,10 @@ async function getList() {
 </script>
 
 <template>
-  <div class="h-full">
-    <Teleport defer to="#header-extra">
-      <div class="px-10">
-        <NForm :model="params" label-placement="left" :show-feedback="false" inline>
-          <NFormItem label="用户">
+  <PageFrame title="聊天记录" description="按用户和时间查看平台会话记录" icon="carbon:chat">
+    <template #toolbar>
+      <NForm :model="params" label-placement="left" :show-feedback="false" inline class="w-full flex flex-wrap gap-8px">
+        <NFormItem label="用户" class="mb-0">
             <TheSelect
               v-model:value="userId"
               url="admin/users/list"
@@ -79,22 +79,23 @@ async function getList() {
               class="clear w-200px!"
               placeholder="全部用户"
             />
-          </NFormItem>
-          <NFormItem label="时间">
+        </NFormItem>
+        <NFormItem label="时间" class="mb-0">
             <NDatePicker v-model:value="range" type="daterange" class="clear" clearable />
-          </NFormItem>
-        </NForm>
-      </div>
-    </Teleport>
-    <NScrollbar ref="scrollbarRef">
+        </NFormItem>
+      </NForm>
+    </template>
+    <section class="min-h-0 flex-1 overflow-hidden rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container">
+      <NScrollbar ref="scrollbarRef" class="h-full">
       <NSpin :show="loading" class="h-full">
         <VueMarkdownItProvider>
           <ChatMessage v-for="(item, index) in list" :key="index" :msg="item" />
         </VueMarkdownItProvider>
         <NEmpty v-if="!list.length" description="暂无数据" class="mt-60" />
       </NSpin>
-    </NScrollbar>
-  </div>
+      </NScrollbar>
+    </section>
+  </PageFrame>
 </template>
 
 <style scoped lang="scss"></style>

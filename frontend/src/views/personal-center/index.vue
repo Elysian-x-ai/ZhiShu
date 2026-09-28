@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, h } from 'vue';
 import { NTag } from 'naive-ui';
+import PageFrame from '@/components/common/page-frame.vue';
 const { userInfo } = storeToRefs(useAuthStore());
 
 const tags = ref<Api.OrgTag.Mine>({
@@ -205,20 +206,18 @@ const tokenRecordColumns = computed(() => [
 </script>
 
 <template>
-  <NSpin :show="loading">
-    <div class="flex-cc">
-      <NCard class="min-h-400px min-w-600px w-70vw card-wrapper" :segmented="{ content: true, footer: 'soft' }">
-        <template #header>
-          <div class="flex items-center gap-4">
-            <NAvatar size="large">
-              <icon-solar:user-circle-linear class="text-icon-large" />
-            </NAvatar>
-            <div class="flex flex-col gap-1">
-              <div>{{ userInfo.username }}</div>
-              <span class="text-xs text-stone-400">今日额度 · {{ usage.day || '未统计' }}</span>
-            </div>
+  <PageFrame title="个人中心" description="查看账户额度、组织标签和 Token 变动记录" icon="carbon:user-avatar">
+    <NSpin :show="loading">
+      <div class="min-w-0 flex flex-col gap-16px">
+        <div class="flex items-center gap-4">
+          <NAvatar size="large">
+            <icon-solar:user-circle-linear class="text-icon-large" />
+          </NAvatar>
+          <div class="flex flex-col gap-1">
+            <div>{{ userInfo.username }}</div>
+            <span class="text-xs text-stone-400">今日额度 · {{ usage.day || '未统计' }}</span>
           </div>
-        </template>
+        </div>
         <NScrollbar class="max-h-60vh">
           <div class="flex flex-col gap-4 p-4">
             <div class="grid gap-4 md:grid-cols-2">
@@ -269,8 +268,7 @@ const tokenRecordColumns = computed(() => [
             </div>
           </div>
         </NScrollbar>
-        <template #footer>
-          <div class="flex flex-col gap-4">
+        <section class="flex flex-col gap-4 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-16px">
             <NDivider>Token 变动记录</NDivider>
             <NSpin :show="tokenRecordLoading">
               <NDataTable
@@ -284,14 +282,13 @@ const tokenRecordColumns = computed(() => [
                   itemCount: pagination.total,
                   onChange: handlePageChange
                 }"
-                :scroll-x="1200"
+                :scroll-x="Math.max(760, tokenRecordColumns.length * 100)"
                 size="small"
               />
               <NEmpty v-else description="暂无记录" />
             </NSpin>
-          </div>
-        </template>
-      </NCard>
+        </section>
+      </div>
 
       <NModal
         v-model:show="visible"
@@ -304,8 +301,8 @@ const tokenRecordColumns = computed(() => [
         @positive-click="setPrimaryOrg"
         @negative-click="visible = false"
       />
-    </div>
-  </NSpin>
+    </NSpin>
+  </PageFrame>
 </template>
 
 <style scoped lang="scss">

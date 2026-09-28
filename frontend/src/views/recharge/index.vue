@@ -5,6 +5,7 @@ import { NCard, NButton, NInputNumber, NModal, NSpace, NTag, NEmpty, NSpin, NDat
 import QRCode from 'qrcode.vue';
 import { fetchRechargePackages, fetchCreateRechargeOrder, fetchRechargeOrderDetail, fetchRechargeOrders } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const TOKEN_UNIT = 10000;
 
@@ -232,13 +233,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-auto">
-    <NCard title="余额充值" :bordered="false" size="small" class="card-wrapper">
-    <!-- 余额充值区域 -->
-      <template #header-extra>
-        <NTag type="primary">微信支付</NTag>
-      </template>
-
+  <PageFrame title="余额充值" description="选择套餐或输入金额，使用微信支付为账户充值" icon="carbon:wallet">
+    <template #toolbar><NTag type="primary">微信支付</NTag></template>
+    <section class="min-w-0 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-16px">
       <NSpin :show="loading">
         <div v-if="packages.length > 0" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <!-- 充值套餐卡片 -->
@@ -358,10 +355,11 @@ onMounted(() => {
 
         <NEmpty v-else description="暂无充值套餐" />
       </NSpin>
-    </NCard>
+    </section>
 
     <!-- 充值记录列表 -->
-    <NCard title="充值记录" :bordered="false" size="large" class="w-full card-wrapper">
+    <section class="min-w-0 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-16px">
+      <div class="mb-12px flex items-center justify-between"><h2 class="m-0 text-16px font-600">充值记录</h2></div>
       <NTabs v-model:value="activeTab" @update:value="handleTabChange">
         <NTabPane name="all" tab="全部订单" />
         <NTabPane name="NOT_PAY" tab="未支付" />
@@ -376,12 +374,11 @@ onMounted(() => {
           :columns="orderColumns"
           :data="orders"
           :loading="orderListLoading"
-          :scroll-x="1200"
-          class="mt-4"
+          :scroll-x="Math.max(900, orderColumns.length * 105)"
         />
         <NEmpty v-else description="暂无充值记录" />
       </NSpin>
-    </NCard>
+    </section>
 
     <!-- 支付二维码弹窗 -->
     <NModal
@@ -422,7 +419,7 @@ onMounted(() => {
         </NSpace>
       </div>
     </NModal>
-  </div>
+  </PageFrame>
 </template>
 
 <style scoped lang="scss">

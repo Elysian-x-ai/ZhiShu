@@ -1,8 +1,9 @@
 <script setup lang="tsx">
 import { computed, onMounted, ref, watch } from 'vue';
-import { NButton, NCard, NEmpty, NTag } from 'naive-ui';
+import { NButton, NEmpty, NTag } from 'naive-ui';
 import type { ECOption } from '@/hooks/common/echarts';
 import { useEcharts } from '@/hooks/common/echarts';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const trendWindow = ref<7 | 30>(7);
 const overviewLoading = ref(false);
@@ -255,18 +256,19 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-auto">
-    <NCard :bordered="false" size="small" class="card-wrapper">
-      <template #header>调用限流配置</template>
-      <template #header-extra>
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-stone-400">保存后立即对新请求生效</span>
-          <NButton type="primary" size="small" :loading="rateLimitSaving" @click="submitRateLimits">
-            保存配置
-          </NButton>
+  <PageFrame title="用量监控" description="查看平台调用趋势、限额、告警和使用排行" icon="carbon:dashboard">
+    <template #toolbar>
+      <div class="flex flex-wrap items-center gap-8px">
+        <NButton size="small" :type="trendWindow === 7 ? 'primary' : 'default'" @click="trendWindow = 7; getOverview()">近7天</NButton>
+        <NButton size="small" :type="trendWindow === 30 ? 'primary' : 'default'" @click="trendWindow = 30; getOverview()">近30天</NButton>
+        <NButton type="primary" size="small" :loading="rateLimitSaving" @click="submitRateLimits">保存限流配置</NButton>
+      </div>
+    </template>
+    <div class="min-h-500px flex-col-stretch gap-16px overflow-auto">
+      <section class="min-w-0 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-16px">
+        <div class="mb-12px flex flex-wrap items-center justify-between gap-8px">
+          <div><h2 class="m-0 text-16px font-600">限额设置</h2><p class="m-0 mt-4px text-12px text-base-text opacity-70">保存后对新请求立即生效。</p></div>
         </div>
-      </template>
-
       <NSpin :show="rateLimitLoading">
         <div class="mb-4 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-500">
           这里集中管理聊天消息、LLM 全网 Token 预算，以及 Embedding 上传/查询两条链路的运行时限流配置。保存后对新请求立即生效，无需改 `application.yml`。
@@ -371,22 +373,16 @@ onMounted(() => {
         </div>
         <NEmpty v-else size="small" description="暂无限流配置" />
       </NSpin>
-    </NCard>
+      </section>
 
-    <NCard :bordered="false" size="small" class="card-wrapper">
-      <template #header>
+      <section class="min-w-0 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-16px">
+        <div class="mb-12px flex flex-wrap items-center gap-8px">
+          <h2 class="m-0 text-16px font-600">用量总览</h2>
         <div class="flex items-center gap-3">
-          <span>用量总览</span>
           <NTag size="small" type="warning">今日告警 {{ alertCount }}</NTag>
           <NTag size="small" type="error">超额 {{ criticalAlertCount }}</NTag>
         </div>
-      </template>
-      <template #header-extra>
-        <div class="flex items-center gap-2">
-          <NButton size="small" :type="trendWindow === 7 ? 'primary' : 'default'" @click="trendWindow = 7; getOverview()">近7天</NButton>
-          <NButton size="small" :type="trendWindow === 30 ? 'primary' : 'default'" @click="trendWindow = 30; getOverview()">近30天</NButton>
         </div>
-      </template>
 
       <NSpin :show="overviewLoading">
         <div class="flex flex-col gap-4">
@@ -419,14 +415,14 @@ onMounted(() => {
           </div>
 
           <div class="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]">
-            <NCard size="small" embedded class="overview-section">
-              <template #header>调用趋势</template>
+            <section class="overview-section">
+              <h3 class="section-title">调用趋势</h3>
               <div ref="trendChartRef" class="h-360px w-full" />
-            </NCard>
+            </section>
 
             <div class="flex flex-col gap-4">
-              <NCard size="small" embedded class="overview-section">
-                <template #header>超额与预警</template>
+              <section class="overview-section">
+                <h3 class="section-title">超额与预警</h3>
                 <div v-if="overview?.alerts?.length" class="flex flex-col gap-3">
                   <div
                     v-for="alert in overview.alerts.slice(0, 6)"
@@ -446,10 +442,10 @@ onMounted(() => {
                   </div>
                 </div>
                 <NEmpty v-else size="small" description="暂无告警" />
-              </NCard>
+              </section>
 
-              <NCard size="small" embedded class="overview-section">
-                <template #header>今日用量排行</template>
+              <section class="overview-section">
+                <h3 class="section-title">今日用量排行</h3>
                 <div class="flex flex-col gap-4">
                   <div>
                     <div class="mb-2 text-xs font-semibold uppercase tracking-0.12em text-stone-400">LLM</div>
@@ -491,18 +487,19 @@ onMounted(() => {
                     <NEmpty v-else size="small" description="暂无数据" />
                   </div>
                 </div>
-              </NCard>
+              </section>
             </div>
           </div>
         </div>
       </NSpin>
-    </NCard>
-  </div>
+      </section>
+    </div>
+  </PageFrame>
 </template>
 
 <style scoped lang="scss">
 .limit-card {
-  @apply rounded-2xl border border-stone-200 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.94))] p-4 shadow-sm;
+  @apply rounded-8px border border-stone-200 bg-container p-4;
 }
 
 .limit-title {
@@ -518,11 +515,11 @@ onMounted(() => {
 }
 
 .summary-card {
-  @apply rounded-2xl border border-stone-200 bg-[linear-gradient(180deg,_rgba(255,255,255,0.96),_rgba(248,250,252,0.92))] p-4 shadow-sm;
+  @apply rounded-8px border border-stone-200 bg-container p-4;
 }
 
 .summary-card.is-alert {
-  @apply border-amber-200 bg-[linear-gradient(180deg,_rgba(255,251,235,0.98),_rgba(254,243,199,0.7))];
+  @apply border-amber-200 bg-amber-50;
 }
 
 .summary-label {
@@ -538,7 +535,11 @@ onMounted(() => {
 }
 
 .overview-section {
-  border-radius: 20px;
+  @apply rounded-8px border border-stone-200 bg-container p-4;
+}
+
+.section-title {
+  @apply m-0 mb-12px text-14px font-600 text-base-text;
 }
 
 .alert-item {

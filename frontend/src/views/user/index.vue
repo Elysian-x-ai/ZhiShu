@@ -4,6 +4,7 @@ import { NButton, NTag } from 'naive-ui';
 import UserSearch from './modules/user-search.vue';
 import OrgTagSettingDialog from './modules/org-tag-setting-dialog.vue';
 import TokenQuotaDialog from './modules/token-quota-dialog.vue';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -145,32 +146,29 @@ function handleTokenQuota(row: Api.User.Item) {
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-auto">
-    <Teleport defer to="#header-extra">
+  <PageFrame title="用户管理" description="管理成员状态、组织标签与使用额度" icon="carbon:user-multiple">
+    <template #toolbar>
       <UserSearch v-model:model="searchParams" @reset="resetSearchParams" @search="getData" />
-    </Teleport>
-
-    <NCard title="用户列表" :bordered="false" size="small" class="sm:flex-1-hidden card-wrapper">
-      <template #header-extra>
-        <TableHeaderOperation v-model:columns="columnChecks" :addable="false" :loading="loading" @refresh="getData" />
-      </template>
+      <TableHeaderOperation v-model:columns="columnChecks" :addable="false" :loading="loading" @refresh="getData" />
+    </template>
+    <section class="min-h-0 flex flex-1 flex-col overflow-hidden rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container">
       <NDataTable
         :columns="columns"
         :data="data"
         size="small"
         :flex-height="!appStore.isMobile"
-        :scroll-x="1400"
+        :scroll-x="Math.max(980, columns.length * 110)"
         :loading="loading"
         remote
         :row-key="row => row.userId"
         :pagination="mobilePagination"
         class="sm:h-full"
       />
-    </NCard>
+    </section>
 
     <OrgTagSettingDialog v-model:visible="visible" :row-data="editingData!" @submitted="getData" />
     <TokenQuotaDialog v-model:visible="tokenVisible" :row-data="tokenEditingData!" @submitted="getData" />
-  </div>
+  </PageFrame>
 </template>
 
 <style scoped lang="scss"></style>

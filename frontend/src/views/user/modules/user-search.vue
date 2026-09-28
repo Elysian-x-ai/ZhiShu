@@ -22,7 +22,7 @@ async function search() {
 </script>
 
 <template>
-  <NCard :bordered="false" size="small" class="rd-full px-6">
+  <div class="flex flex-wrap items-center gap-8px">
     <NForm ref="formRef" :model="model" label-placement="left" :show-feedback="false" inline>
       <NFormItem label="关键词" path="keyword">
         <NInput v-model:value="model.keyword" placeholder="请输入关键词" clearable />
@@ -40,7 +40,7 @@ async function search() {
         />
       </NFormItem>
     </NForm>
-  </NCard>
+  </div>
 </template>
 
 <style scoped></style>

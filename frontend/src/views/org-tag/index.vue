@@ -2,6 +2,7 @@
 import { NButton, NPopconfirm } from 'naive-ui';
 import { fetchGetOrgTagList } from '@/service/api/org-tag';
 import OrgTagOperateDialog from './modules/org-tag-operate-dialog.vue';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const appStore = useAppStore();
 
@@ -88,18 +89,18 @@ async function handleDelete(tagId: string) {
 </script>
 
 <template>
-  <div class="flex-col-stretch gap-16px overflow-hidden <sm:overflow-auto">
-    <NCard title="组织标签" :bordered="false" size="small" class="sm:flex-1-hidden card-wrapper">
-      <template #header-extra>
-        <TableHeaderOperation v-model:columns="columnChecks" :loading="loading" @add="handleAdd" @refresh="getData" />
-      </template>
+  <PageFrame title="组织标签" description="维护组织层级、上传配额和成员可见范围" icon="carbon:tree-view">
+    <template #toolbar>
+      <TableHeaderOperation v-model:columns="columnChecks" :loading="loading" @add="handleAdd" @refresh="getData" />
+    </template>
+    <section class="min-h-0 flex flex-1 flex-col overflow-hidden rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container">
       <NDataTable
         remote
         :columns="columns"
         :data="data"
         size="small"
         :flex-height="!appStore.isMobile"
-        :scroll-x="962"
+        :scroll-x="Math.max(700, columns.length * 120)"
         :loading="loading"
         :pagination="mobilePagination"
         :row-key="item => item.tagId"
@@ -112,8 +113,8 @@ async function handleDelete(tagId: string) {
         :data="data"
         @submitted="getData"
       />
-    </NCard>
-  </div>
+    </section>
+  </PageFrame>
 </template>
 
 <style scoped></style>

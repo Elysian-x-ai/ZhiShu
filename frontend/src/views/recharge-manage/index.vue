@@ -10,11 +10,11 @@ import {
   NModal,
   NForm,
   NFormItem,
-  NEllipsis,
-  NCard
+  NEllipsis
 } from 'naive-ui';
 import { ref, reactive, computed, onMounted } from 'vue';
 import { request } from '@/service/request';
+import PageFrame from '@/components/common/page-frame.vue';
 
 const TOKEN_UNIT = 10000;
 
@@ -284,12 +284,10 @@ function handleEdit(row: RechargePackage) {
 }
 
 async function handleSubmit() {
-  console.log("开始提交，editingId:", editingId.value, "isEditing:", isEditing.value);
 
   try {
     // 先进行表单验证
     await validate();
-    console.log("表单验证通过");
 
     submitting.value = true;
 
@@ -311,7 +309,6 @@ async function handleSubmit() {
     delete (submitData as any).llmTokenWan;
     delete (submitData as any).embeddingTokenWan;
 
-    console.log("提交数据:", submitData);
 
     const { error, data } = await request({
       url,
@@ -319,7 +316,6 @@ async function handleSubmit() {
       data: submitData
     });
 
-    console.log("返回结果:", error, data);
 
     if (!error) {
       window.$message?.success(isEditing.value ? '更新成功' : '创建成功');
@@ -370,21 +366,19 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-auto">
-    <NCard title="充值套餐管理" :bordered="false" size="small" class="card-wrapper">
-      <template #header-extra>
-        <NButton type="primary" @click="handleCreate">新增套餐</NButton>
-      </template>
-
+  <PageFrame title="充值套餐管理" description="维护充值套餐价格、额度与上架状态" icon="carbon:currency">
+    <template #toolbar>
+      <NButton type="primary" @click="handleCreate">新增套餐</NButton>
+    </template>
+    <section class="min-w-0 overflow-hidden rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container">
       <NDataTable
         :columns="columns"
         :data="data"
         :loading="loading"
         :pagination="pagination"
-        :scroll-x="1200"
-        class="mt-4"
+        :scroll-x="Math.max(880, columns.length * 100)"
       />
-    </NCard>
+    </section>
 
     <!-- 新增/编辑弹窗 -->
     <NModal
@@ -491,13 +485,5 @@ onMounted(() => {
         </NButton>
       </div>
     </NModal>
-  </div>
+  </PageFrame>
 </template>
-
-<style scoped lang="scss">
-.card-wrapper {
-  :deep(.n-card__content) {
-    padding: 24px;
-  }
-}
-</style>
