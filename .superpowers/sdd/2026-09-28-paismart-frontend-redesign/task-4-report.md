@@ -23,3 +23,10 @@ Implemented and committed as `feat: clarify knowledge base workspace`.
 ## Concerns
 
 - The Playwright check depends on the configured local app and `PAI_TOKEN`; its command completed successfully in this workspace but produced no reporter output.
+
+## Review fixes
+
+- Scoped the title assertion to `.page-frame` to avoid the shell heading collision.
+- Added mobile assertions for the table wrapper, status/details headers, and horizontal scroll distance before restoring the desktop viewport.
+- Routed the redesigned page title, description, search dialog title, advanced search label, keyword label, and topK label through the knowledge base locale keys.
+- `pnpm typecheck`, `pnpm build`, and `git diff --check` passed after these fixes. The Playwright command was stopped after confirming port 9529 was not listening; no local test server was available.

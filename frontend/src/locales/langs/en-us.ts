@@ -178,7 +178,10 @@ const local: App.I18n.Schema = {
     knowledgeBase: {
       title: 'Knowledge Base',
       description: 'Manage searchable documents, upload progress, and processing outcomes',
-      advancedSearch: 'Advanced search'
+      searchTitle: 'Knowledge base search',
+      advancedSearch: 'Advanced search',
+      keywordLabel: 'Keyword',
+      topKLabel: 'Result count'
     },
     login: {
       common: {

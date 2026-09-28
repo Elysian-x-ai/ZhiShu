@@ -417,7 +417,10 @@ declare namespace App {
         knowledgeBase: {
           title: string;
           description: string;
+          searchTitle: string;
           advancedSearch: string;
+          keywordLabel: string;
+          topKLabel: string;
         };
         login: {
           common: {

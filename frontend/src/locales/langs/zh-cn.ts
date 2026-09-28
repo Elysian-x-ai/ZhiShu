@@ -178,7 +178,10 @@ const local: App.I18n.Schema = {
     knowledgeBase: {
       title: '知识库',
       description: '管理可检索文档、上传进度和处理结果',
-      advancedSearch: '高级搜索'
+      searchTitle: '知识库检索',
+      advancedSearch: '高级搜索',
+      keywordLabel: '关键字',
+      topKLabel: '返回条数'
     },
     login: {
       common: {

@@ -9,6 +9,7 @@ import FilePreview from '@/components/custom/file-preview.vue';
 import UploadDialog from './modules/upload-dialog.vue';
 import SearchDialog from './modules/search-dialog.vue';
 import PageFrame from '@/components/common/page-frame.vue';
+import { $t } from '@/locales';
 
 const appStore = useAppStore();
 const authStore = useAuthStore();
@@ -537,7 +538,7 @@ async function onBeforeUpload(
 </script>
 
 <template>
-  <PageFrame title="知识库" description="管理可检索文档、上传进度和处理结果" icon="carbon:document-library">
+  <PageFrame :title="$t('page.knowledgeBase.title')" :description="$t('page.knowledgeBase.description')" icon="carbon:document-library">
     <template #toolbar>
       <NButton size="small" ghost type="primary" @click="handleSearch">
         <template #icon><icon-ic-round-search class="text-icon" /></template>

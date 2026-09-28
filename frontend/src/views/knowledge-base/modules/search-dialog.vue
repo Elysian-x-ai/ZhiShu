@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { $t } from '@/locales';
+
 defineOptions({
   name: 'SearchDialog'
 });
@@ -58,7 +60,7 @@ watch(visible, () => {
   <NModal
     v-model:show="visible"
     preset="dialog"
-    title="知识库检索"
+    :title="$t('page.knowledgeBase.searchTitle')"
     :show-icon="false"
     :mask-closable="false"
     class="w-1000px!"
@@ -73,7 +75,7 @@ watch(visible, () => {
       :show-feedback="false"
     >
       <NGrid>
-        <NFormItemGi label="关键字" path="query" class="pr-24px" span="12">
+        <NFormItemGi :label="$t('page.knowledgeBase.keywordLabel')" path="query" class="pr-24px" span="12">
           <NInput v-model:value="model.query" placeholder="请输入关键字" clearable />
         </NFormItemGi>
         <NFormItemGi span="6">
@@ -95,9 +97,9 @@ watch(visible, () => {
       </NGrid>
     </NForm>
     <NCollapse class="mb-12px" arrow-placement="right">
-      <NCollapseItem title="高级搜索" name="advanced">
+      <NCollapseItem :title="$t('page.knowledgeBase.advancedSearch')" name="advanced">
         <NForm :model="model" label-placement="left" :label-width="80" inline :show-feedback="false">
-          <NFormItem label="返回条数" path="topK">
+          <NFormItem :label="$t('page.knowledgeBase.topKLabel')" path="topK">
             <NInputNumber v-model:value="model.topK" :min="1" :precision="0" :step="10" class="w-160px" />
           </NFormItem>
         </NForm>
