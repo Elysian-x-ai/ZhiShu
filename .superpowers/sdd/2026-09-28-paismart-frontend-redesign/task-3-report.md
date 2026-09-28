@@ -22,6 +22,12 @@ Implemented and committed as `feat: upgrade chat workspace`.
 - Targeted ESLint could not run because the existing install is missing `prettier-plugin-jsdoc`.
 - Browser verification could not run from this subagent session because the Codex in-app browser does not support opening visible tabs in a subagent thread. The Vite server was started successfully at `http://127.0.0.1:9527/` before being stopped.
 
+## Review Fixes
+
+- Replaced the composer edge gradient with a solid surface strip to comply with the global no-gradient constraint.
+- Added reduced-motion overrides for the connection pulse, composer transitions, sidebar/session-list transitions, and reference-link color transition.
+- Re-ran `cd frontend && pnpm typecheck`, `cd frontend && pnpm build`, and `git diff --check` after the fixes.
+
 ## Concerns
 
 - The browser flow should be exercised in the parent session or a normal desktop task with an authenticated backend, especially active/archived switching, date filtering, reference preview, and the 375px drawer/composer layout.

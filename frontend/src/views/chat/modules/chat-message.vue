@@ -527,4 +527,10 @@ async function handleSourceFileClick(fileInfo: {
     width: 100%;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :deep(.source-file-link) {
+    transition: none;
+  }
+}
 </style>

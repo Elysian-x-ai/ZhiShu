@@ -233,7 +233,12 @@ function formatDate(dateStr?: string) {
 
 @media (prefers-reduced-motion: reduce) {
   .conversation-sidebar {
-    transition: none;
+    transition: none !important;
+  }
+
+  .session-list-enter-active,
+  .session-list-leave-active {
+    transition: none !important;
   }
 }
 </style>

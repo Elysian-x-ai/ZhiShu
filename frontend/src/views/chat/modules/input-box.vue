@@ -377,7 +377,7 @@ onUnmounted(() => {
 <template>
   <div class="chat-composer relative shrink-0 bg-white px-4 pb-3 pt-2 dark:bg-[#1c1c1c]">
     <div
-      class="pointer-events-none absolute inset-x-0 h-6 from-white/95 to-transparent bg-gradient-to-t -top-6 dark:from-[#1c1c1c]/95"
+      class="chat-composer__edge pointer-events-none absolute inset-x-0 -top-1.5 h-1.5"
     />
     <div
       class="chat-input-shell mx-auto max-w-[960px] w-full flex items-end gap-2 rounded-2xl bg-white px-3.5 py-2.5 dark:bg-[#1f1f1f]"
@@ -441,6 +441,10 @@ onUnmounted(() => {
   border-top: 1px solid rgb(var(--zhishu-border-color) / 0.75);
 }
 
+.chat-composer__edge {
+  background: rgb(var(--card-color));
+}
+
 .chat-input-shell:focus-within {
   border-color: rgb(var(--primary-color) / 0.38);
   box-shadow:
@@ -451,5 +455,15 @@ onUnmounted(() => {
 .dark .chat-input-shell {
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer :deep(.animate-pulse) {
+    animation: none !important;
+  }
+
+  .chat-input-shell {
+    transition: none;
+  }
 }
 </style>
