@@ -162,7 +162,7 @@ const local: App.I18n.Schema = {
     404: '页面不存在',
     500: '服务器错误',
     'iframe-page': '外链页面',
-    chat: '聊天助手',
+    chat: '聊天',
     'chat-history': '聊天记录',
     'invite-code': '邀请码管理',
     'knowledge-base': '知识库',

@@ -162,7 +162,7 @@ const local: App.I18n.Schema = {
     404: 'Page Not Found',
     500: 'Server Error',
     'iframe-page': 'Iframe',
-    chat: 'Chat Assistant',
+    chat: 'Chat',
     'chat-history': 'Chat History',
     'invite-code': 'Invite Codes',
     'knowledge-base': 'Knowledge Base',

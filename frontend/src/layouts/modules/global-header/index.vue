@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useFullscreen } from '@vueuse/core';
+import { useRoute } from 'vue-router';
 import { useAppStore } from '@/store/modules/app';
 import { useThemeStore } from '@/store/modules/theme';
 import GlobalSearch from '../global-search/index.vue';
-import ThemeButton from './components/theme-button.vue';
+import GlobalLogo from '../global-logo/index.vue';
+import PageContext from './components/page-context.vue';
 import UserAvatar from './components/user-avatar.vue';
 
 defineOptions({
@@ -11,39 +14,35 @@ defineOptions({
 });
 
 interface Props {
-  /** Whether to show the logo */
-  // showLogo?: App.Global.HeaderProps['showLogo'];
   /** Whether to show the menu toggler */
   showMenuToggler?: App.Global.HeaderProps['showMenuToggler'];
-  /** Whether to show the menu */
-  // showMenu?: App.Global.HeaderProps['showMenu'];
 }
 
 defineProps<Props>();
 
 const appStore = useAppStore();
 const themeStore = useThemeStore();
+const route = useRoute();
 const { isFullscreen, toggle } = useFullscreen();
 
-const isDev = import.meta.env.DEV;
+const pageContext = computed(() => ({
+  title: route.meta.i18nKey ? undefined : route.meta.title,
+  icon: route.meta.icon
+}));
 </script>
 
 <template>
-  <DarkModeContainer class="ml-12 h-full flex-y-center justify-between bg-transparent">
-    <div id="header-extra" class="h-full flex-col justify-center"></div>
-    <!-- <GlobalLogo v-if="showLogo" class="h-full" :style="{ width: themeStore.sider.width + 'px' }" /> -->
-    <MenuToggler
-      v-if="showMenuToggler && appStore.isMobile"
-      :collapsed="appStore.siderCollapse"
-      @click="appStore.toggleSiderCollapse"
-    />
-    <!--
-    <div v-if="showMenu" :id="GLOBAL_HEADER_MENU_ID" class="h-full flex-y-center flex-1-hidden"></div>
-    <div v-else class="h-full flex-y-center flex-1-hidden">
-      <GlobalBreadcrumb v-if="!appStore.isMobile" class="ml-12px" />
+  <DarkModeContainer class="global-header h-full flex-y-center justify-between bg-transparent px-16px sm:px-24px">
+    <div class="min-w-0 flex flex-1 items-center gap-12px">
+      <MenuToggler
+        v-if="showMenuToggler && appStore.isMobile"
+        :collapsed="appStore.siderCollapse"
+        @click="appStore.toggleSiderCollapse"
+      />
+      <GlobalLogo class="global-header__logo h-full w-auto" :show-title="!appStore.isMobile" />
+      <PageContext v-bind="pageContext" />
     </div>
--->
-    <div class="h-full flex-y-center justify-end px-6">
+    <div class="h-full flex shrink-0 items-center gap-4px sm:gap-8px">
       <GlobalSearch />
       <FullScreen v-if="!appStore.isMobile" :full="isFullscreen" @click="toggle" />
       <LangSwitch
@@ -57,10 +56,17 @@ const isDev = import.meta.env.DEV;
         :is-dark="themeStore.darkMode"
         @switch="themeStore.toggleThemeScheme"
       />
-      <ThemeButton v-if="isDev" />
       <UserAvatar />
     </div>
   </DarkModeContainer>
 </template>
 
-<style scoped></style>
+<style scoped>
+.global-header {
+  border-bottom: 1px solid rgb(var(--zhishu-border-color) / 0.8);
+}
+
+.global-header__logo {
+  font-size: 26px;
+}
+</style>
