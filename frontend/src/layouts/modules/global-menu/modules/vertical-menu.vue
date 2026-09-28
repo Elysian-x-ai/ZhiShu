@@ -82,6 +82,7 @@ watch(
     <SimpleScrollbar class="relative">
       <NMenu
         v-model:expanded-keys="expandedKeys"
+        class="sider-menu"
         mode="vertical"
         :value="selectedKey"
         :collapsed="appStore.siderCollapse"
@@ -110,6 +111,8 @@ watch(
 }
 
 :deep(.n-menu-item-content-header) {
+  display: flex;
+  align-items: center;
   min-height: 42px;
   border-radius: 8px;
 }
@@ -121,5 +124,21 @@ watch(
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+@media (max-height: 760px) and (min-width: 769px) {
+  :deep(.n-menu-item-group-title) {
+    padding-top: 10px;
+    padding-bottom: 4px;
+  }
+
+  :deep(.n-menu-item-content-header) {
+    min-height: 36px;
+  }
+
+  :deep(.n-menu-item),
+  :deep(.n-menu-item-content) {
+    height: 36px;
+  }
 }
 </style>
