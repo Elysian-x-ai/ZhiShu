@@ -431,6 +431,9 @@ declare namespace App {
           detailsAction: string;
           processingFailed: string;
           processing: string;
+          uploadCompleted: string;
+          uploadInterrupted: string;
+          sourceLabel: string;
         };
         login: {
           common: {

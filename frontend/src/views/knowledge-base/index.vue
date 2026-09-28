@@ -293,8 +293,9 @@ function handleSearch() {
 
 // 渲染上传状态
 function renderStatus(status: UploadStatus, percentage: number) {
-  if (status === UploadStatus.Completed) return <NTag type="success">已完成</NTag>;
-  else if (status === UploadStatus.Break) return <NTag type="error">上传中断</NTag>;
+  if (status === UploadStatus.Completed) return <NTag type="success">{$t('page.knowledgeBase.uploadCompleted')}</NTag>;
+  else if (status === UploadStatus.Break)
+    return <NTag type="error">{$t('page.knowledgeBase.uploadInterrupted')}</NTag>;
   return <NProgress percentage={percentage} processing />;
 }
 

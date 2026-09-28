@@ -191,7 +191,10 @@ const local: App.I18n.Schema = {
       detailsTitle: 'Processing details',
       detailsAction: 'View details',
       processingFailed: 'Processing failed',
-      processing: 'Processing'
+      processing: 'Processing',
+      uploadCompleted: 'Completed',
+      uploadInterrupted: 'Upload interrupted',
+      sourceLabel: 'Source'
     },
     login: {
       common: {

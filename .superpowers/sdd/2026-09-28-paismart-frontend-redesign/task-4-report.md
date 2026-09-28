@@ -35,3 +35,8 @@ Implemented and committed as `feat: clarify knowledge base workspace`.
 
 - Routed the redesigned knowledge base toolbar, file list heading, status copy, status/detail labels, search placeholder, reset/search buttons, and empty state through locale keys in both Chinese and English.
 - `pnpm typecheck`, `pnpm build`, and `git diff --check` passed.
+
+## Review fix 3
+
+- Localized upload completion/interruption labels and the search result source label in both languages.
+- `pnpm typecheck`, `pnpm build`, and `git diff --check` passed.

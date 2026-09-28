@@ -191,7 +191,10 @@ const local: App.I18n.Schema = {
       detailsTitle: '处理详情',
       detailsAction: '查看详情',
       processingFailed: '处理失败',
-      processing: '处理中'
+      processing: '处理中',
+      uploadCompleted: '已完成',
+      uploadInterrupted: '上传中断',
+      sourceLabel: '来源'
     },
     login: {
       common: {

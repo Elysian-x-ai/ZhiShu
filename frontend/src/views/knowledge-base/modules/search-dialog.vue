@@ -128,7 +128,7 @@ watch(visible, () => {
             <span v-else>{{ item.textContent }}</span>
           </div>
           <template #footer>
-            <span>来源：{{ item.fileName }}</span>
+            <span>{{ $t('page.knowledgeBase.sourceLabel') }}：{{ item.fileName }}</span>
           </template>
         </NCard>
       </NScrollbar>
