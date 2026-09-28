@@ -27,12 +27,12 @@ Checked with the Codex in-app browser at 1440x900 and 375x812:
 | --- | --- |
 | `cd frontend && pnpm typecheck` | Pass |
 | `cd frontend && pnpm build` | Pass (`Build successful`) |
-| `cd frontend && pnpm lint` | Fail: 78 errors, 573 warnings after the missing formatter plugins were installed; existing lint debt remains across shared and redesigned files |
-| `cd frontend && pnpm exec eslint . --no-fix` | Same lint findings, without modifying files |
+| `cd frontend && pnpm lint` | Blocked before linting: the initial workspace install was missing `prettier-plugin-jsdoc` |
+| `cd frontend && pnpm exec eslint . --no-fix` | Fail: 78 errors, 573 warnings after restoring the missing formatter plugins; existing lint debt remains across shared and redesigned files |
 | `git diff --check` | Pass |
 | `node /Users/hank/.codex/skills/impeccable/scripts/detect.mjs --json frontend/src` | One warning: pre-existing `transition: width` at `frontend/src/views/knowledge-base/index.vue:594`; no new actionable detector finding attributable to this task |
 
-The lint configuration imports `prettier-plugin-jsdoc` and `prettier-plugin-json-sort` through the shared Soybean config. They were present in the lockfile but not linked in the workspace install, so they were added as direct frontend dev dependencies to make lint diagnostics reproducible.
+The lint configuration imports `prettier-plugin-jsdoc` and `prettier-plugin-json-sort` through the shared Soybean config. They were present in the lockfile but not linked in the workspace install, so they were added as direct frontend dev dependencies to make lint diagnostics reproducible. The package script includes `--fix`; the post-repair diagnostic used `--no-fix` to avoid rewriting unrelated files during verification.
 
 ## Changed files in this verification commit
 
