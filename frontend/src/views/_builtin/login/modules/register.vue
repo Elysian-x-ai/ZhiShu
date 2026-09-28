@@ -116,13 +116,13 @@ watch(
     <aside class="invite-side-panel">
       <div class="invite-side-header">
         <div class="invite-side-kicker">邀请码获取</div>
-        <div class="invite-side-title">派聪明RAG实战项目，祝你求职无敌。</div>
+        <div class="invite-side-title">知枢知识库，欢迎体验。</div>
         <div class="invite-side-desc">
-          微信搜索
+          关注公众号
           <span class="invite-emphasis">{{ inviteChannelConfig.officialAccountName }}</span>
-          或者扫下面的二维码，后台回复关键字
+          ，后台回复关键词
           <span class="invite-keyword-mark">{{ inviteChannelKeywords.join(' / ') }}</span>
-          拿内测邀请码。
+          获取邀请码。
         </div>
       </div>
 
@@ -134,11 +134,6 @@ watch(
             alt="公众号二维码"
             class="invite-qr-image"
           />
-          <div v-else class="invite-qr-placeholder">
-            <icon-ant-design:wechat-outlined class="invite-qr-icon" />
-            <div class="invite-qr-title">公众号二维码位</div>
-            <div class="invite-qr-desc">后续把二维码地址填到 `qrCodeImageUrl`，这里会直接展示扫码入口。</div>
-          </div>
         </div>
 
         <div class="invite-side-steps">
@@ -228,12 +223,6 @@ watch(
         </NButton>
       </NSpace>
 
-      <div class="mt-4 text-center">
-        {{ $t('page.login.register.agreement') }}
-        <NButton text type="primary">{{ $t('page.login.register.protocol') }}</NButton>
-        {{ $t('page.login.register.and') }}
-        <NButton text type="primary">{{ $t('page.login.register.policy') }}</NButton>
-      </div>
     </NForm>
   </div>
 </template>
@@ -360,35 +349,6 @@ watch(
   width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
-}
-
-.invite-qr-placeholder {
-  display: flex;
-  aspect-ratio: 1 / 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  text-align: center;
-}
-
-.invite-qr-icon {
-  font-size: 42px;
-  color: rgb(var(--primary-600-color));
-}
-
-.invite-qr-title {
-  margin-top: 12px;
-  font-size: 14px;
-  font-weight: 700;
-  color: rgb(var(--primary-700-color));
-}
-
-.invite-qr-desc {
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: rgb(var(--base-text-color) / 0.66);
 }
 
 .invite-channel-step {

@@ -95,13 +95,6 @@ async function handleSubmit() {
       <NButton block @click="toggleLoginModule('register')">
         {{ $t(loginModuleRecord.register) }}
       </NButton>
-
-      <span class="text-center">
-        登录即代表已阅读并同意我们的
-        <NButton text type="primary">用户协议</NButton>
-        和
-        <NButton text type="primary">隐私政策</NButton>
-      </span>
     </div>
   </NForm>
 </template>

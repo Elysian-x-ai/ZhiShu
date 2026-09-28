@@ -8,11 +8,15 @@ interface Props {
 defineProps<Props>();
 
 onMounted(() => {
-  console.log('mounted');
+  if (import.meta.env.DEV) {
+    console.log('iframe page mounted');
+  }
 });
 
 onActivated(() => {
-  console.log('activated');
+  if (import.meta.env.DEV) {
+    console.log('iframe page activated');
+  }
 });
 </script>
 

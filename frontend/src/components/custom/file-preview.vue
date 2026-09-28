@@ -318,11 +318,13 @@ watch(() => props.visible, async (visible) => {
 async function loadPreviewContent() {
   if (!props.fileName) return;
 
-  console.log('[文件预览] 开始加载预览内容:', {
-    fileName: props.fileName,
-    fileMd5: props.fileMd5,
-    visible: props.visible
-  });
+  if (import.meta.env.DEV) {
+    console.log('[文件预览] 开始加载预览内容:', {
+      fileName: props.fileName,
+      fileMd5: props.fileMd5,
+      visible: props.visible
+    });
+  }
 
   loading.value = true;
   error.value = '';
@@ -336,11 +338,13 @@ async function loadPreviewContent() {
   try {
     // 优先使用 MD5 预览（如果存在）
     if (props.fileMd5) {
-      console.log('[文件预览] 使用MD5模式预览，请求参数:', {
-        fileName: props.fileName,
-        fileMd5: props.fileMd5,
-        pageNumber: props.pageNumber
-      });
+      if (import.meta.env.DEV) {
+        console.log('[文件预览] 使用MD5模式预览，请求参数:', {
+          fileName: props.fileName,
+          fileMd5: props.fileMd5,
+          pageNumber: props.pageNumber
+        });
+      }
 
       const { error: requestError, data } = await request<{
         fileName: string;
@@ -361,13 +365,15 @@ async function loadPreviewContent() {
         }
       });
 
-      console.log('[文件预览] MD5模式API响应:', {
-        hasError: !!requestError,
-        error: requestError,
-        hasData: !!data,
-        contentLength: data?.content?.length || 0,
-        contentPreview: data?.content?.substring(0, 100) || ''
-      });
+      if (import.meta.env.DEV) {
+        console.log('[文件预览] MD5模式API响应:', {
+          hasError: !!requestError,
+          error: requestError,
+          hasData: !!data,
+          contentLength: data?.content?.length || 0,
+          contentPreview: data?.content?.substring(0, 100) || ''
+        });
+      }
 
       if (requestError) {
         error.value = '预览失败：' + (requestError.message || '未知错误');
@@ -381,10 +387,12 @@ async function loadPreviewContent() {
       }
     } else {
       // 降级：使用文件名预览（向后兼容）
-      console.log('[文件预览] 使用文件名模式预览（降级）, 请求参数:', {
-        fileName: props.fileName,
-        pageNumber: props.pageNumber
-      });
+      if (import.meta.env.DEV) {
+        console.log('[文件预览] 使用文件名模式预览（降级）, 请求参数:', {
+          fileName: props.fileName,
+          pageNumber: props.pageNumber
+        });
+      }
 
       const { error: requestError, data } = await request<{
         fileName: string;
@@ -404,13 +412,15 @@ async function loadPreviewContent() {
         }
       });
 
-      console.log('[文件预览] 文件名模式API响应:', {
-        hasError: !!requestError,
-        error: requestError,
-        hasData: !!data,
-        contentLength: data?.content?.length || 0,
-        contentPreview: data?.content?.substring(0, 100) || ''
-      });
+      if (import.meta.env.DEV) {
+        console.log('[文件预览] 文件名模式API响应:', {
+          hasError: !!requestError,
+          error: requestError,
+          hasData: !!data,
+          contentLength: data?.content?.length || 0,
+          contentPreview: data?.content?.substring(0, 100) || ''
+        });
+      }
 
       if (requestError) {
         error.value = '预览失败：' + (requestError.message || '未知错误');
