@@ -237,7 +237,7 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .provider-scope {
-  @apply rounded-8px border border-stone-200 bg-container p-5;
+  @apply rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-5;
 }
 
 .provider-scope-header {
@@ -245,11 +245,11 @@ onMounted(() => {
 }
 
 .provider-scope-title {
-  @apply text-sm font-semibold text-stone-700;
+  @apply text-sm font-semibold text-base-text;
 }
 
 .provider-scope-sub {
-  @apply mt-1 text-xs text-stone-500;
+  @apply mt-1 text-xs text-base-text opacity-70;
 }
 
 .provider-grid {
@@ -257,7 +257,7 @@ onMounted(() => {
 }
 
 .provider-card {
-  @apply rounded-2xl border border-stone-200 bg-white p-4 shadow-sm;
+  @apply rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-4;
 }
 
 .provider-card-header {
@@ -265,15 +265,15 @@ onMounted(() => {
 }
 
 .provider-name {
-  @apply text-sm font-semibold text-stone-700;
+  @apply text-sm font-semibold text-base-text;
 }
 
 .provider-code {
-  @apply mt-1 text-xs uppercase tracking-0.08em text-stone-400;
+  @apply mt-1 text-xs uppercase tracking-0.08em text-base-text opacity-60;
 }
 
 .provider-mask {
-  @apply rounded-xl border border-dashed border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-500;
+  @apply rounded-8px border border-dashed border-[rgb(var(--zhishu-border-color))] bg-container px-3 py-2 text-sm text-base-text opacity-75;
 }
 
 .limit-grid {
@@ -281,6 +281,6 @@ onMounted(() => {
 }
 
 .limit-label {
-  @apply mb-2 text-xs font-semibold uppercase tracking-0.08em text-stone-400;
+  @apply mb-2 text-xs font-semibold uppercase tracking-0.08em text-base-text opacity-60;
 }
 </style>

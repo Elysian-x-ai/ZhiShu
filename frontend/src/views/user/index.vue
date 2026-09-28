@@ -157,7 +157,7 @@ function handleTokenQuota(row: Api.User.Item) {
         :data="data"
         size="small"
         :flex-height="!appStore.isMobile"
-        :scroll-x="Math.max(980, columns.length * 110)"
+        :scroll-x="columns.reduce((total, column) => total + Number(column.width || column.minWidth || 140), 0)"
         :loading="loading"
         remote
         :row-key="row => row.userId"

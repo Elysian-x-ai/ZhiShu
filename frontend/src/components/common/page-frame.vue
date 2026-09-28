@@ -26,7 +26,7 @@ defineProps<Props>();
           </p>
         </div>
       </div>
-      <div class="ml-auto flex max-w-full items-center justify-end gap-8px lt-sm:w-full lt-sm:justify-start">
+      <div class="ml-auto flex max-w-full items-center justify-end gap-8px lt-sm:ml-0 lt-sm:w-full lt-sm:flex-col lt-sm:items-stretch lt-sm:justify-start">
         <slot name="toolbar" />
       </div>
     </header>

@@ -100,7 +100,7 @@ async function handleDelete(tagId: string) {
         :data="data"
         size="small"
         :flex-height="!appStore.isMobile"
-        :scroll-x="Math.max(700, columns.length * 120)"
+        :scroll-x="columns.reduce((total, column) => total + Number(column.width || column.minWidth || 140), 0)"
         :loading="loading"
         :pagination="mobilePagination"
         :row-key="item => item.tagId"

@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented and committed as `c46bb1c` (`feat: unify administrator workspaces`).
+Implemented and committed as `de45d76` (`feat: unify administrator workspaces`).
 
 ## Changes
 
@@ -25,3 +25,10 @@ Implemented and committed as `c46bb1c` (`feat: unify administrator workspaces`).
 ## Concerns
 
 The shared frame and responsive layouts should be checked in the running admin session at 1440px and 375px, especially table actions and provider configuration controls. The source build is clean; runtime API/session behavior was intentionally preserved.
+
+## Review Follow-up
+
+- Updated the shared frame and user search toolbar to stack controls at narrow widths.
+- Derived table scroll widths from the currently visible column definitions instead of fixed desktop minimums.
+- Replaced light-only provider and usage surfaces with container, border, text, and palette tokens that follow dark mode.
+- Follow-up verification passed: `git diff --check`, `cd frontend && pnpm typecheck`, and `cd frontend && pnpm build`.

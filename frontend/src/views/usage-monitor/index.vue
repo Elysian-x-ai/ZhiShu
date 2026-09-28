@@ -270,7 +270,7 @@ onMounted(() => {
           <div><h2 class="m-0 text-16px font-600">限额设置</h2><p class="m-0 mt-4px text-12px text-base-text opacity-70">保存后对新请求立即生效。</p></div>
         </div>
       <NSpin :show="rateLimitLoading">
-        <div class="mb-4 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-500">
+        <div class="mb-4 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container px-4 py-3 text-xs text-base-text opacity-75">
           这里集中管理聊天消息、LLM 全网 Token 预算，以及 Embedding 上传/查询两条链路的运行时限流配置。保存后对新请求立即生效，无需改 `application.yml`。
         </div>
 
@@ -431,12 +431,12 @@ onMounted(() => {
                   >
                     <div class="flex items-center justify-between gap-3">
                       <div class="flex items-center gap-2">
-                        <span class="font-medium text-stone-700">{{ alert.username }}</span>
+                        <span class="font-medium text-base-text">{{ alert.username }}</span>
                         <NTag size="small" :type="alertType(alert.level)">{{ scopeLabel(alert.scope) }}</NTag>
                       </div>
                       <NTag size="small" :type="alertType(alert.level)">{{ alert.message }}</NTag>
                     </div>
-                    <div class="text-xs text-stone-500">
+                    <div class="text-xs text-base-text opacity-70">
                       {{ formatNumber(alert.usedTokens) }} / {{ formatNumber(alert.limitTokens) }}，剩余 {{ formatNumber(alert.remainingTokens) }}，{{ alert.requestCount }} 次
                     </div>
                   </div>
@@ -448,7 +448,7 @@ onMounted(() => {
                 <h3 class="section-title">今日用量排行</h3>
                 <div class="flex flex-col gap-4">
                   <div>
-                    <div class="mb-2 text-xs font-semibold uppercase tracking-0.12em text-stone-400">LLM</div>
+                    <div class="mb-2 text-xs font-semibold uppercase tracking-0.12em text-base-text opacity-60">LLM</div>
                     <div v-if="overview?.llmRankings?.length" class="flex flex-col gap-2">
                       <div
                         v-for="(item, index) in overview.llmRankings"
@@ -457,8 +457,8 @@ onMounted(() => {
                       >
                         <span class="ranking-index">{{ index + 1 }}</span>
                         <div class="flex-1">
-                          <div class="font-medium text-stone-700">{{ item.username }}</div>
-                          <div class="text-xs text-stone-500">
+                          <div class="font-medium text-base-text">{{ item.username }}</div>
+                          <div class="text-xs text-base-text opacity-70">
                             {{ formatNumber(item.usedTokens) }} / {{ formatNumber(item.limitTokens) }} · {{ item.requestCount }} 次
                           </div>
                         </div>
@@ -468,7 +468,7 @@ onMounted(() => {
                   </div>
 
                   <div>
-                    <div class="mb-2 text-xs font-semibold uppercase tracking-0.12em text-stone-400">Embedding</div>
+                    <div class="mb-2 text-xs font-semibold uppercase tracking-0.12em text-base-text opacity-60">Embedding</div>
                     <div v-if="overview?.embeddingRankings?.length" class="flex flex-col gap-2">
                       <div
                         v-for="(item, index) in overview.embeddingRankings"
@@ -477,8 +477,8 @@ onMounted(() => {
                       >
                         <span class="ranking-index">{{ index + 1 }}</span>
                         <div class="flex-1">
-                          <div class="font-medium text-stone-700">{{ item.username }}</div>
-                          <div class="text-xs text-stone-500">
+                          <div class="font-medium text-base-text">{{ item.username }}</div>
+                          <div class="text-xs text-base-text opacity-70">
                             {{ formatNumber(item.usedTokens) }} / {{ formatNumber(item.limitTokens) }} · {{ item.requestCount }} 次
                           </div>
                         </div>
@@ -499,11 +499,11 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .limit-card {
-  @apply rounded-8px border border-stone-200 bg-container p-4;
+  @apply rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-4;
 }
 
 .limit-title {
-  @apply mb-4 text-sm font-semibold text-stone-700;
+  @apply mb-4 text-sm font-semibold text-base-text;
 }
 
 .limit-grid {
@@ -511,31 +511,31 @@ onMounted(() => {
 }
 
 .limit-label {
-  @apply mb-2 text-xs font-semibold uppercase tracking-0.08em text-stone-400;
+  @apply mb-2 text-xs font-semibold uppercase tracking-0.08em text-base-text opacity-60;
 }
 
 .summary-card {
-  @apply rounded-8px border border-stone-200 bg-container p-4;
+  @apply rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-4;
 }
 
 .summary-card.is-alert {
-  @apply border-amber-200 bg-amber-50;
+  @apply border-warning-200 bg-warning-50;
 }
 
 .summary-label {
-  @apply text-xs font-semibold uppercase tracking-0.12em text-stone-400;
+  @apply text-xs font-semibold uppercase tracking-0.12em text-base-text opacity-60;
 }
 
 .summary-value {
-  @apply mt-3 text-7 font-semibold text-stone-800;
+  @apply mt-3 text-7 font-semibold text-base-text;
 }
 
 .summary-sub {
-  @apply mt-1 text-xs text-stone-500;
+  @apply mt-1 text-xs text-base-text opacity-70;
 }
 
 .overview-section {
-  @apply rounded-8px border border-stone-200 bg-container p-4;
+  @apply rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container p-4;
 }
 
 .section-title {
@@ -543,14 +543,14 @@ onMounted(() => {
 }
 
 .alert-item {
-  @apply rounded-2xl border border-stone-200 bg-stone-50 px-3 py-3;
+  @apply rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container px-3 py-3;
 }
 
 .ranking-item {
-  @apply flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 px-3 py-3;
+  @apply flex items-center gap-3 rounded-8px border border-[rgb(var(--zhishu-border-color))] bg-container px-3 py-3;
 }
 
 .ranking-index {
-  @apply inline-flex h-8 w-8 items-center justify-center rounded-full bg-stone-900 text-xs font-semibold text-white;
+  @apply inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white;
 }
 </style>

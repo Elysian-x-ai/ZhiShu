@@ -411,7 +411,7 @@ onMounted(() => {
           :data="data"
           size="small"
           :flex-height="!appStore.isMobile"
-          :scroll-x="Math.max(900, columns.length * 105)"
+          :scroll-x="columns.reduce((total, column) => total + Number(column.width || column.minWidth || 140), 0)"
           :loading="loading"
           remote
           :row-key="row => row.id"
