@@ -41,7 +41,7 @@ const pageContext = computed(() => ({
         @click="appStore.toggleSiderCollapse"
       />
       <GlobalLogo class="global-header__logo h-full w-auto" :show-title="!appStore.isMobile" />
-      <PageContext v-bind="pageContext" />
+      <PageContext v-if="!appStore.isMobile" v-bind="pageContext" />
       <div :id="GLOBAL_HEADER_MENU_ID" class="min-w-0 flex-1" aria-label="Primary navigation"></div>
     </div>
     <div class="h-full flex shrink-0 items-center gap-4px sm:gap-8px">

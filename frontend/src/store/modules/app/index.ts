@@ -28,8 +28,12 @@ export const useAppStore = defineStore(SetupStoreId.App, () => {
     toggle: toggleMixSiderFixed
   } = useBoolean(localStg.get('mixSiderFixed') === 'Y');
 
-  /** Is mobile layout */
-  const isMobile = breakpoints.smaller('sm');
+  /**
+   * Collapse the global navigation before content becomes unusably narrow.
+   * The app can still render its desktop information density below 768px,
+   * but keeping both the global sider and page-level panels open does not.
+   */
+  const isMobile = breakpoints.smaller('md');
 
   /**
    * Reload page

@@ -127,11 +127,11 @@ onMounted(() => {
                 <div class="provider-scope-title">LLM Provider</div>
                 <div class="provider-scope-sub">聊天请求会按当前 active provider 路由</div>
               </div>
-              <div class="flex items-center gap-3">
+              <div class="provider-scope-actions">
                 <NSelect
                   v-model:value="modelProviders.llm.activeProvider"
                   :options="modelProviders.llm.providers.map(item => ({ label: item.displayName, value: item.provider, disabled: !item.enabled }))"
-                  class="min-w-180px"
+                  class="provider-scope-select"
                 />
                 <NButton type="primary" size="small" :loading="modelProvidersSaving" @click="submitModelProviders('llm')">
                   保存 LLM 配置
@@ -179,11 +179,11 @@ onMounted(() => {
                 <div class="provider-scope-title">Embedding Provider</div>
                 <div class="provider-scope-sub">当前版本只支持配置管理；切 active provider 若需要重嵌入会被后端拦截</div>
               </div>
-              <div class="flex items-center gap-3">
+              <div class="provider-scope-actions">
                 <NSelect
                   v-model:value="modelProviders.embedding.activeProvider"
                   :options="modelProviders.embedding.providers.map(item => ({ label: item.displayName, value: item.provider, disabled: !item.enabled }))"
-                  class="min-w-180px"
+                  class="provider-scope-select"
                 />
                 <NButton type="primary" size="small" :loading="modelProvidersSaving" @click="submitModelProviders('embedding')">
                   保存 Embedding 配置
@@ -242,6 +242,14 @@ onMounted(() => {
 
 .provider-scope-header {
   @apply mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between;
+}
+
+.provider-scope-actions {
+  @apply flex w-full flex-wrap items-center gap-3 lg:w-auto;
+}
+
+.provider-scope-select {
+  @apply w-full lg:min-w-180px lg:w-auto;
 }
 
 .provider-scope-title {

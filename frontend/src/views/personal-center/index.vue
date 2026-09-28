@@ -241,30 +241,30 @@ const tokenRecordColumns = computed(() => [
               </NCard>
             </div>
 
-            <div class="flex flex-wrap gap-4">
-            <NCard
-              v-for="tag in tags.orgTagDetails"
-              :key="tag.tagId"
-              size="small"
-              embedded
-              hoverable
-              class="w-[calc((100%-32px)/3)]"
-              :segmented="{ content: true, footer: 'soft' }"
-              @click="showModal(tag.tagId)"
-            >
-              <div class="flex items-center justify-between">
-                <div>{{ tag.name }}</div>
-                <NTag v-if="tag.tagId === tags.primaryOrg" type="primary" size="small">
-                  主标签
-                  <template #icon>
-                    <icon-solar:verified-check-bold-duotone class="text-icon" />
-                  </template>
-                </NTag>
-              </div>
-              <template #footer>
-                <NEllipsis :line-clamp="3">{{ tag.description }}</NEllipsis>
-              </template>
-            </NCard>
+            <div class="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <NCard
+                v-for="tag in tags.orgTagDetails"
+                :key="tag.tagId"
+                size="small"
+                embedded
+                hoverable
+                class="min-w-0"
+                :segmented="{ content: true, footer: 'soft' }"
+                @click="showModal(tag.tagId)"
+              >
+                <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <div class="min-w-0 truncate">{{ tag.name }}</div>
+                  <NTag v-if="tag.tagId === tags.primaryOrg" type="primary" size="small">
+                    主标签
+                    <template #icon>
+                      <icon-solar:verified-check-bold-duotone class="text-icon" />
+                    </template>
+                  </NTag>
+                </div>
+                <template #footer>
+                  <NEllipsis :line-clamp="3">{{ tag.description }}</NEllipsis>
+                </template>
+              </NCard>
             </div>
           </div>
         </NScrollbar>
