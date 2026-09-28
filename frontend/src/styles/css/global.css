@@ -11,3 +11,17 @@ body,
 html {
   overflow-x: hidden;
 }
+
+:root {
+  --zhishu-primary-color: 79 70 229;
+  --zhishu-teal-color: 15 159 154;
+  --zhishu-border-color: 222 228 238;
+  --zhishu-canvas-color: 244 247 251;
+}
+
+html.dark {
+  --zhishu-primary-color: 129 140 248;
+  --zhishu-teal-color: 45 212 191;
+  --zhishu-border-color: 55 65 81;
+  --zhishu-canvas-color: 15 19 30;
+}

@@ -4,8 +4,8 @@ export const themeSettings: App.Theme.ThemeSetting = {
   grayscale: false,
   colourWeakness: false,
   recommendColor: true,
-  themeColor: '#646cff',
-  otherColor: { info: '#2080f0', success: '#52c41a', warning: '#faad14', error: '#f5222d' },
+  themeColor: '#4f46e5',
+  otherColor: { info: '#4f46e5', success: '#0f9f9a', warning: '#d97706', error: '#dc2626' },
   isInfoFollowPrimary: true,
   resetCacheStrategy: 'close',
   layout: { mode: 'vertical', scrollMode: 'content', reverseHorizontalMix: false },
@@ -27,9 +27,9 @@ export const themeSettings: App.Theme.ThemeSetting = {
     light: {
       colors: {
         container: 'rgb(255, 255, 255)',
-        layout: 'rgb(247, 250, 252)',
-        inverted: 'rgb(0, 20, 40)',
-        'base-text': 'rgb(31, 31, 31)'
+        layout: 'rgb(244, 247, 251)',
+        inverted: 'rgb(15, 23, 42)',
+        'base-text': 'rgb(25, 33, 52)'
       },
       boxShadow: {
         header: '0 1px 2px rgb(0, 21, 41, 0.08)',
@@ -37,7 +37,14 @@ export const themeSettings: App.Theme.ThemeSetting = {
         tab: '0 1px 2px rgb(0, 21, 41, 0.08)'
       }
     },
-    dark: { colors: { container: 'rgb(28, 28, 28)', layout: 'rgb(18, 18, 18)', 'base-text': 'rgb(224, 224, 224)' } }
+    dark: {
+      colors: {
+        container: 'rgb(25, 30, 43)',
+        layout: 'rgb(15, 19, 30)',
+        inverted: 'rgb(241, 245, 249)',
+        'base-text': 'rgb(226, 232, 240)'
+      }
+    }
   }
 };
 

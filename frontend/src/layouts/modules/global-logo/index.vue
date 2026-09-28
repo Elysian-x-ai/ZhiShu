@@ -16,12 +16,28 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-  <RouterLink to="/" class="w-full flex-center nowrap-hidden">
-    <SystemLogo class="text-32px text-primary" />
-    <h2 v-show="showTitle" class="pl-8px text-16px text-primary font-bold transition duration-300 ease-in-out">
-      {{ $t('system.title') }}
-    </h2>
+  <RouterLink to="/" class="global-logo-link w-full flex-center nowrap-hidden">
+    <SystemLogo :show-wordmark="showTitle" :show-subtitle="showTitle" class="global-logo text-primary" />
   </RouterLink>
 </template>
 
-<style scoped></style>
+<style scoped>
+.global-logo {
+  font-size: 32px;
+}
+
+.global-logo-link {
+  container-type: inline-size;
+}
+
+.global-logo :deep(.system-logo__title) {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+@container (max-width: 155px) {
+  .global-logo :deep(.system-logo__subtitle) {
+    display: none;
+  }
+}
+</style>
