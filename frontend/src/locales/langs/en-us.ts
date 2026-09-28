@@ -181,7 +181,17 @@ const local: App.I18n.Schema = {
       searchTitle: 'Knowledge base search',
       advancedSearch: 'Advanced search',
       keywordLabel: 'Keyword',
-      topKLabel: 'Result count'
+      topKLabel: 'Result count',
+      keywordPlaceholder: 'Enter a keyword',
+      searchAction: 'Search knowledge base',
+      uploadAction: 'Upload file',
+      fileListTitle: 'File list',
+      statusDescription: 'Track upload status and document availability here',
+      statusTitle: 'Status',
+      detailsTitle: 'Processing details',
+      detailsAction: 'View details',
+      processingFailed: 'Processing failed',
+      processing: 'Processing'
     },
     login: {
       common: {

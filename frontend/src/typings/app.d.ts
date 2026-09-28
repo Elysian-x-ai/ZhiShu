@@ -421,6 +421,16 @@ declare namespace App {
           advancedSearch: string;
           keywordLabel: string;
           topKLabel: string;
+          keywordPlaceholder: string;
+          searchAction: string;
+          uploadAction: string;
+          fileListTitle: string;
+          statusDescription: string;
+          statusTitle: string;
+          detailsTitle: string;
+          detailsAction: string;
+          processingFailed: string;
+          processing: string;
         };
         login: {
           common: {

@@ -181,7 +181,17 @@ const local: App.I18n.Schema = {
       searchTitle: '知识库检索',
       advancedSearch: '高级搜索',
       keywordLabel: '关键字',
-      topKLabel: '返回条数'
+      topKLabel: '返回条数',
+      keywordPlaceholder: '请输入关键字',
+      searchAction: '检索知识库',
+      uploadAction: '上传文件',
+      fileListTitle: '文件列表',
+      statusDescription: '上传状态和可用性会在这里持续更新',
+      statusTitle: '状态',
+      detailsTitle: '处理详情',
+      detailsAction: '查看详情',
+      processingFailed: '处理失败',
+      processing: '处理中'
     },
     login: {
       common: {

@@ -76,7 +76,7 @@ watch(visible, () => {
     >
       <NGrid>
         <NFormItemGi :label="$t('page.knowledgeBase.keywordLabel')" path="query" class="pr-24px" span="12">
-          <NInput v-model:value="model.query" placeholder="请输入关键字" clearable />
+          <NInput v-model:value="model.query" :placeholder="$t('page.knowledgeBase.keywordPlaceholder')" clearable />
         </NFormItemGi>
         <NFormItemGi span="6">
           <NSpace class="w-full" justify="end">
@@ -84,13 +84,13 @@ watch(visible, () => {
               <template #icon>
                 <icon-ic-round-refresh class="text-icon" />
               </template>
-              重置
+              {{ $t('common.reset') }}
             </NButton>
             <NButton type="primary" ghost @click="search">
               <template #icon>
                 <icon-ic-round-search class="text-icon" />
               </template>
-              搜索
+              {{ $t('common.search') }}
             </NButton>
           </NSpace>
         </NFormItemGi>
@@ -106,7 +106,7 @@ watch(visible, () => {
       </NCollapseItem>
     </NCollapse>
     <NSpin :show="loading">
-      <NEmpty v-if="list.length === 0" description="暂无数据" class="py-100px" />
+      <NEmpty v-if="list.length === 0" :description="$t('common.noData')" class="py-100px" />
       <NScrollbar v-else class="max-h-500px">
         <NCard
           v-for="(item, index) in list"
