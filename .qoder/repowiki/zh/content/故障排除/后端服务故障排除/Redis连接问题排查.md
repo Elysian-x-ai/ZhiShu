@@ -162,7 +162,7 @@ spring:
 
 ```mermaid
 graph LR
-A[SmartPAI] --> B[spring-boot-starter-data-redis]
+A[ZhiShu] --> B[spring-boot-starter-data-redis]
 A --> C[spring-boot-starter-web]
 A --> D[spring-boot-starter-security]
 B --> E[Lettuce]

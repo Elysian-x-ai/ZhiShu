@@ -32,7 +32,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -119,7 +122,9 @@ class BootstrapKnowledgeInitializerTest {
 
         initializer.run();
 
-        verify(minioClient).putObject(any(PutObjectArgs.class));
+        ArgumentCaptor<PutObjectArgs> putObjectCaptor = ArgumentCaptor.forClass(PutObjectArgs.class);
+        verify(minioClient).putObject(putObjectCaptor.capture());
+        assertEquals("text/markdown", putObjectCaptor.getValue().contentType());
         verify(parseService).parseAndSave(anyString(), any(), anyString(), anyString(), anyBoolean());
         verify(vectorizationService).vectorize(fileMd5, "1", "default", true, "system-bootstrap");
 
@@ -175,6 +180,169 @@ class BootstrapKnowledgeInitializerTest {
         verify(vectorizationService, never()).vectorize(anyString(), anyString(), anyString(), anyBoolean(), anyString());
     }
 
+    @Test
+    void shouldPreserveDifferentMd5FileWithCurrentBootstrapName() throws Exception {
+        Path documentPath = createPdfLikeFile("zhishu.md", "zhishu current content");
+        String currentFileMd5 = md5For(documentPath);
+
+        FileUpload userUpload = new FileUpload();
+        userUpload.setFileMd5("user-upload-with-zhishu-name");
+        userUpload.setFileName("zhishu.md");
+        userUpload.setOrgTag("default");
+        userUpload.setPublic(true);
+        userUpload.setStatus(1);
+        userUpload.setUserId("1");
+
+        configureInitializer(documentPath);
+        mockAdminUser(1L, "admin");
+        when(fileUploadRepository.findByUserIdAndFileNameOrderByCreatedAtDesc("1", "zhishu.md"))
+                .thenReturn(List.of(userUpload));
+        when(fileUploadRepository.findFirstByFileMd5AndUserIdOrderByCreatedAtDesc(currentFileMd5, "1"))
+                .thenReturn(Optional.empty());
+        when(minioClient.putObject(any(PutObjectArgs.class))).thenReturn(null);
+
+        initializer.run();
+
+        verify(elasticsearchService, never()).deleteByFileMd5AndUserId("user-upload-with-zhishu-name", "1");
+        verify(documentVectorRepository, never()).deleteByFileMd5AndUserId("user-upload-with-zhishu-name", "1");
+        verify(fileUploadRepository, never()).deleteByFileMd5AndUserId("user-upload-with-zhishu-name", "1");
+    }
+
+    @Test
+    void shouldRemoveLegacyBootstrapDocumentBeforeImportingZhishu() throws Exception {
+        Path documentPath = createPdfLikeFile("zhishu.md", "zhishu migration");
+        String currentFileMd5 = md5For(documentPath);
+        String legacyFileMd5 = "3b97a00df5f5be7a56785fbedaad1e4b";
+
+        FileUpload legacyBootstrap = new FileUpload();
+        legacyBootstrap.setFileMd5(legacyFileMd5);
+        legacyBootstrap.setFileName("paismart.pdf");
+        legacyBootstrap.setOrgTag("default");
+        legacyBootstrap.setPublic(true);
+        legacyBootstrap.setStatus(1);
+        legacyBootstrap.setUserId("1");
+
+        configureInitializer(documentPath);
+        mockAdminUser(1L, "admin");
+        when(fileUploadRepository.findByFileNameOrderByCreatedAtDesc("paismart.pdf"))
+                .thenReturn(List.of(legacyBootstrap));
+        when(fileUploadRepository.findByUserIdAndFileNameOrderByCreatedAtDesc("1", "zhishu.md"))
+                .thenReturn(Collections.emptyList());
+        when(fileUploadRepository.findFirstByFileMd5AndUserIdOrderByCreatedAtDesc(currentFileMd5, "1"))
+                .thenReturn(Optional.empty());
+        when(minioClient.putObject(any(PutObjectArgs.class))).thenReturn(null);
+
+        initializer.run();
+
+        verify(elasticsearchService).deleteByFileMd5AndUserId(legacyFileMd5, "1");
+        verify(documentVectorRepository).deleteByFileMd5AndUserId(legacyFileMd5, "1");
+        verify(fileUploadRepository).deleteByFileMd5AndUserId(legacyFileMd5, "1");
+        verify(parseService).parseAndSave(eq(currentFileMd5), any(), anyString(), anyString(), anyBoolean());
+        verify(vectorizationService).vectorize(currentFileMd5, "1", "default", true, "system-bootstrap");
+    }
+
+    @Test
+    void shouldRemoveLegacyBootstrapOwnedByAnotherAdministrator() throws Exception {
+        Path documentPath = createPdfLikeFile("zhishu.md", "zhishu migration from previous admin");
+        String currentFileMd5 = md5For(documentPath);
+        String legacyFileMd5 = "3b97a00df5f5be7a56785fbedaad1e4b";
+
+        FileUpload legacyBootstrap = new FileUpload();
+        legacyBootstrap.setFileMd5(legacyFileMd5);
+        legacyBootstrap.setFileName("paismart.pdf");
+        legacyBootstrap.setOrgTag("default");
+        legacyBootstrap.setPublic(true);
+        legacyBootstrap.setStatus(1);
+        legacyBootstrap.setUserId("2");
+
+        User oldAdmin = new User();
+        oldAdmin.setId(2L);
+        oldAdmin.setUsername("old-admin");
+        oldAdmin.setRole(User.Role.ADMIN);
+
+        configureInitializer(documentPath);
+        mockAdminUser(1L, "admin");
+        when(userRepository.findAll()).thenReturn(List.of(oldAdmin));
+        when(fileUploadRepository.findByFileNameOrderByCreatedAtDesc("paismart.pdf"))
+                .thenReturn(List.of(legacyBootstrap));
+        when(fileUploadRepository.findByUserIdAndFileNameOrderByCreatedAtDesc("1", "zhishu.md"))
+                .thenReturn(Collections.emptyList());
+        when(fileUploadRepository.findFirstByFileMd5AndUserIdOrderByCreatedAtDesc(currentFileMd5, "1"))
+                .thenReturn(Optional.empty());
+        when(minioClient.putObject(any(PutObjectArgs.class))).thenReturn(null);
+
+        initializer.run();
+
+        verify(elasticsearchService).deleteByFileMd5AndUserId(legacyFileMd5, "2");
+        verify(documentVectorRepository).deleteByFileMd5AndUserId(legacyFileMd5, "2");
+        verify(fileUploadRepository).deleteByFileMd5AndUserId(legacyFileMd5, "2");
+    }
+
+    @Test
+    void shouldPreserveUserUploadedDocumentWithLegacyFileName() throws Exception {
+        Path documentPath = createPdfLikeFile("zhishu.md", "zhishu preserve user file");
+        String currentFileMd5 = md5For(documentPath);
+        String userFileMd5 = "user-upload-with-legacy-name";
+
+        FileUpload userUpload = new FileUpload();
+        userUpload.setFileMd5(userFileMd5);
+        userUpload.setFileName("paismart.pdf");
+        userUpload.setOrgTag("default");
+        userUpload.setPublic(true);
+        userUpload.setStatus(1);
+        userUpload.setUserId("1");
+
+        configureInitializer(documentPath);
+        mockAdminUser(1L, "admin");
+        when(fileUploadRepository.findByFileNameOrderByCreatedAtDesc("paismart.pdf"))
+                .thenReturn(List.of(userUpload));
+        when(fileUploadRepository.findByUserIdAndFileNameOrderByCreatedAtDesc("1", "zhishu.md"))
+                .thenReturn(Collections.emptyList());
+        when(fileUploadRepository.findFirstByFileMd5AndUserIdOrderByCreatedAtDesc(currentFileMd5, "1"))
+                .thenReturn(Optional.empty());
+        when(minioClient.putObject(any(PutObjectArgs.class))).thenReturn(null);
+
+        initializer.run();
+
+        verify(elasticsearchService, never()).deleteByFileMd5AndUserId(userFileMd5, "1");
+        verify(documentVectorRepository, never()).deleteByFileMd5AndUserId(userFileMd5, "1");
+        verify(fileUploadRepository, never()).deleteByFileMd5AndUserId(userFileMd5, "1");
+    }
+
+    @Test
+    void shouldPreserveSharedObjectWhenAnotherUserReferencesLegacyBootstrapContent() throws Exception {
+        Path documentPath = createPdfLikeFile("zhishu.md", "zhishu shared content");
+        String currentFileMd5 = md5For(documentPath);
+        String legacyFileMd5 = "3b97a00df5f5be7a56785fbedaad1e4b";
+
+        FileUpload legacyBootstrap = new FileUpload();
+        legacyBootstrap.setFileMd5(legacyFileMd5);
+        legacyBootstrap.setFileName("paismart.pdf");
+        legacyBootstrap.setOrgTag("default");
+        legacyBootstrap.setPublic(true);
+        legacyBootstrap.setStatus(1);
+        legacyBootstrap.setUserId("1");
+
+        configureInitializer(documentPath);
+        mockAdminUser(1L, "admin");
+        when(fileUploadRepository.findByFileNameOrderByCreatedAtDesc("paismart.pdf"))
+                .thenReturn(List.of(legacyBootstrap));
+        when(fileUploadRepository.findByUserIdAndFileNameOrderByCreatedAtDesc("1", "zhishu.md"))
+                .thenReturn(Collections.emptyList());
+        when(fileUploadRepository.findFirstByFileMd5AndUserIdOrderByCreatedAtDesc(currentFileMd5, "1"))
+                .thenReturn(Optional.empty());
+        when(fileUploadRepository.countByFileMd5(legacyFileMd5)).thenReturn(1L);
+        when(minioClient.putObject(any(PutObjectArgs.class))).thenReturn(null);
+
+        initializer.run();
+
+        verify(elasticsearchService).deleteByFileMd5AndUserId(legacyFileMd5, "1");
+        verify(documentVectorRepository).deleteByFileMd5AndUserId(legacyFileMd5, "1");
+        verify(fileUploadRepository).deleteByFileMd5AndUserId(legacyFileMd5, "1");
+        verify(minioClient, never()).removeObject(argThat(args ->
+                ("merged/" + legacyFileMd5).equals(args.object())));
+    }
+
     private void configureInitializer(Path pdfPath) {
         ReflectionTestUtils.setField(initializer, "bootstrapDocumentPath", pdfPath.toString());
         ReflectionTestUtils.setField(initializer, "bootstrapOrgTag", "default");
@@ -182,6 +350,10 @@ class BootstrapKnowledgeInitializerTest {
         ReflectionTestUtils.setField(initializer, "bootstrapUserId", "system-bootstrap");
         ReflectionTestUtils.setField(initializer, "minioBucketName", "uploads");
         ReflectionTestUtils.setField(initializer, "adminUsername", "admin");
+        lenient().when(fileUploadRepository.findByUserIdAndFileNameOrderByCreatedAtDesc("1", "paismart.pdf"))
+                .thenReturn(Collections.emptyList());
+        lenient().when(fileUploadRepository.findByFileNameOrderByCreatedAtDesc("paismart.pdf"))
+                .thenReturn(Collections.emptyList());
     }
 
     private Path createPdfLikeFile(String fileName, String content) throws IOException {

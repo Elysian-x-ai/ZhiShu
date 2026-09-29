@@ -82,6 +82,8 @@ public interface FileUploadRepository extends JpaRepository<FileUpload, Long> {
 
     List<FileUpload> findByUserIdAndFileNameOrderByCreatedAtDesc(String userId, String fileName);
 
+    List<FileUpload> findByFileNameOrderByCreatedAtDesc(String fileName);
+
     List<FileUpload> findByFileMd5In(List<String> md5List);
 
     @Transactional

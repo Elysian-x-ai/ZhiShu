@@ -29,6 +29,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -41,6 +43,11 @@ import java.util.Set;
 public class BootstrapKnowledgeInitializer implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(BootstrapKnowledgeInitializer.class);
+    // Match the repository's original seed payload so an admin upload with the same name is preserved.
+    private static final Map<String, Set<String>> LEGACY_BOOTSTRAP_FILE_MD5S = Map.of(
+            "paismart.pdf", Set.of("3b97a00df5f5be7a56785fbedaad1e4b")
+    );
+    private static final String LEGACY_BOOTSTRAP_ORG_TAG = "default";
 
     private final ParseService parseService;
     private final VectorizationService vectorizationService;
@@ -97,6 +104,7 @@ public class BootstrapKnowledgeInitializer implements CommandLineRunner {
         long totalSize = Files.size(documentPath);
         String ownerUserId = resolveOwnerUserId();
 
+        cleanupLegacyBootstrapHistory(ownerUserId, fileName, fileMd5);
         cleanupBootstrapHistory(fileName, fileMd5, ownerUserId);
 
         if (isBootstrapDocumentReady(fileMd5, fileName, ownerUserId)) {
@@ -116,7 +124,6 @@ public class BootstrapKnowledgeInitializer implements CommandLineRunner {
 
         boolean keptCurrentRecord = false;
         List<FileUpload> duplicateCurrentRecords = new ArrayList<>();
-        Set<String> staleFileMd5s = new LinkedHashSet<>();
 
         for (FileUpload fileUpload : bootstrapHistory) {
             if (currentFileMd5.equals(fileUpload.getFileMd5())) {
@@ -125,21 +132,61 @@ public class BootstrapKnowledgeInitializer implements CommandLineRunner {
                 } else {
                     duplicateCurrentRecords.add(fileUpload);
                 }
-            } else {
-                staleFileMd5s.add(fileUpload.getFileMd5());
             }
         }
-
-        staleFileMd5s.forEach(staleFileMd5 -> {
-            logger.info("清理旧版本启动知识库文档: oldFileMd5={}, currentFileMd5={}", staleFileMd5, currentFileMd5);
-            cleanupBootstrapData(staleFileMd5, ownerUserId);
-        });
 
         if (!duplicateCurrentRecords.isEmpty()) {
             logger.warn("检测到重复的启动知识库文件记录，删除多余记录: fileName={}, fileMd5={}, duplicates={}",
                     fileName, currentFileMd5, duplicateCurrentRecords.size());
             fileUploadRepository.deleteAll(duplicateCurrentRecords);
         }
+    }
+
+    private void cleanupLegacyBootstrapHistory(String ownerUserId, String currentFileName, String currentFileMd5) {
+        Set<String> legacyOwnerIds = resolveLegacyBootstrapOwnerIds(ownerUserId);
+        for (Map.Entry<String, Set<String>> legacyBootstrap : LEGACY_BOOTSTRAP_FILE_MD5S.entrySet()) {
+            String legacyFileName = legacyBootstrap.getKey();
+            Set<String> knownLegacyFileMd5s = legacyBootstrap.getValue();
+            if (legacyFileName.equalsIgnoreCase(currentFileName)) {
+                continue;
+            }
+
+            List<FileUpload> legacyHistory = fileUploadRepository.findByFileNameOrderByCreatedAtDesc(legacyFileName);
+            for (FileUpload fileUpload : legacyHistory) {
+                if (isLegacyBootstrapRecord(fileUpload) && fileUpload.getFileMd5() != null
+                        && !fileUpload.getFileMd5().isBlank()
+                        && knownLegacyFileMd5s.contains(fileUpload.getFileMd5())
+                        && legacyOwnerIds.contains(fileUpload.getUserId())
+                        && !currentFileMd5.equals(fileUpload.getFileMd5())) {
+                    logger.info("清理旧品牌启动知识库文档: fileName={}, oldFileMd5={}, ownerUserId={}, currentFileMd5={}",
+                            legacyFileName, fileUpload.getFileMd5(), fileUpload.getUserId(), currentFileMd5);
+                    cleanupBootstrapData(fileUpload.getFileMd5(), fileUpload.getUserId());
+                }
+            }
+        }
+    }
+
+    private Set<String> resolveLegacyBootstrapOwnerIds(String currentOwnerUserId) {
+        Set<String> ownerIds = new LinkedHashSet<>();
+        if (currentOwnerUserId != null && !currentOwnerUserId.isBlank()) {
+            ownerIds.add(currentOwnerUserId);
+        }
+        if (bootstrapUserId != null && !bootstrapUserId.isBlank()) {
+            ownerIds.add(bootstrapUserId);
+        }
+        userRepository.findAll().stream()
+                .filter(user -> User.Role.ADMIN.equals(user.getRole()))
+                .map(User::getId)
+                .filter(java.util.Objects::nonNull)
+                .map(String::valueOf)
+                .forEach(ownerIds::add);
+        return ownerIds;
+    }
+
+    private boolean isLegacyBootstrapRecord(FileUpload fileUpload) {
+        return LEGACY_BOOTSTRAP_ORG_TAG.equals(fileUpload.getOrgTag())
+                && fileUpload.isPublic()
+                && fileUpload.getStatus() == 1;
     }
 
     private boolean isBootstrapDocumentReady(String fileMd5, String fileName, String ownerUserId) {
@@ -206,10 +253,7 @@ public class BootstrapKnowledgeInitializer implements CommandLineRunner {
 
     private void uploadToMinio(Path documentPath, String fileMd5) throws IOException {
         String objectName = "merged/" + fileMd5;
-        String contentType = Files.probeContentType(documentPath);
-        if (contentType == null || contentType.isBlank()) {
-            contentType = "application/pdf";
-        }
+        String contentType = resolveContentType(documentPath);
         try (InputStream inputStream = Files.newInputStream(documentPath)) {
             minioClient.putObject(
                     PutObjectArgs.builder()
@@ -225,8 +269,56 @@ public class BootstrapKnowledgeInitializer implements CommandLineRunner {
         }
     }
 
+    private String resolveContentType(Path documentPath) throws IOException {
+        String fileName = documentPath.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (fileName.endsWith(".md") || fileName.endsWith(".markdown")) {
+            return "text/markdown";
+        }
+        if (fileName.endsWith(".txt")) {
+            return "text/plain";
+        }
+        if (fileName.endsWith(".json")) {
+            return "application/json";
+        }
+        String contentType = Files.probeContentType(documentPath);
+        if (contentType != null && !contentType.isBlank()) {
+            return contentType;
+        }
+        return "application/octet-stream";
+    }
+
     private void cleanupBootstrapData(String fileMd5, String ownerUserId) {
         try {
+            elasticsearchService.deleteByFileMd5AndUserId(fileMd5, ownerUserId);
+        } catch (Exception e) {
+            logger.warn("清理启动知识库 ES 数据失败: fileMd5={}, userId={}, error={}",
+                    fileMd5, ownerUserId, e.getMessage());
+        }
+
+        try {
+            documentVectorRepository.deleteByFileMd5AndUserId(fileMd5, ownerUserId);
+        } catch (Exception e) {
+            logger.warn("清理启动知识库分块数据失败: fileMd5={}, userId={}, error={}",
+                    fileMd5, ownerUserId, e.getMessage());
+        }
+
+        try {
+            fileUploadRepository.deleteByFileMd5AndUserId(fileMd5, ownerUserId);
+        } catch (Exception e) {
+            logger.warn("清理启动知识库文件记录失败: fileMd5={}, userId={}, error={}",
+                    fileMd5, ownerUserId, e.getMessage());
+        }
+
+        removeBootstrapObjectIfUnreferenced(fileMd5);
+    }
+
+    private void removeBootstrapObjectIfUnreferenced(String fileMd5) {
+        try {
+            if (fileUploadRepository.countByFileMd5(fileMd5) > 0) {
+                logger.info("启动知识库对象仍被其他文件记录引用，保留 MinIO 文件: fileMd5={}", fileMd5);
+                return;
+            }
+
             minioClient.removeObject(
                     RemoveObjectArgs.builder()
                             .bucket(minioBucketName)
@@ -235,24 +327,6 @@ public class BootstrapKnowledgeInitializer implements CommandLineRunner {
             );
         } catch (Exception e) {
             logger.warn("清理启动知识库 MinIO 文件失败: fileMd5={}, error={}", fileMd5, e.getMessage());
-        }
-
-        try {
-            elasticsearchService.deleteByFileMd5(fileMd5);
-        } catch (Exception e) {
-            logger.warn("清理启动知识库 ES 数据失败: fileMd5={}, error={}", fileMd5, e.getMessage());
-        }
-
-        try {
-            documentVectorRepository.deleteByFileMd5(fileMd5);
-        } catch (Exception e) {
-            logger.warn("清理启动知识库分块数据失败: fileMd5={}, error={}", fileMd5, e.getMessage());
-        }
-
-        try {
-            fileUploadRepository.deleteByFileMd5AndUserId(fileMd5, ownerUserId);
-        } catch (Exception e) {
-            logger.warn("清理启动知识库文件记录失败: fileMd5={}, error={}", fileMd5, e.getMessage());
         }
     }
 

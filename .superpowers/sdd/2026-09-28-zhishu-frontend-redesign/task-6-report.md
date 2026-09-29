@@ -26,5 +26,5 @@ The dead login module source files remain in place but are unreachable because t
 
 ## Follow-up Fix
 
-- Updated the reachable theme drawer watermark placeholder from `PaiSmart` to `知枢 ZhiShu`.
+- Updated the reachable theme drawer watermark placeholder to `知枢 ZhiShu`.
 - Re-ran typecheck, production build, and `git diff --check` after the fix.

@@ -1,6 +1,6 @@
 # 知枢（ZhiShu）
 
-知枢是一个面向团队的企业 RAG 知识工作台。它把文档入库、权限过滤、混合检索、可追溯回答和模型用量管理放在同一条工作流里，目标不是“把文件丢给聊天机器人”，而是让团队可以知道答案来自哪里、谁可以看到它，以及系统运行成本是多少。
+知枢是一个面向团队的企业 RAG 知识工作台。它把文档入库、权限过滤、混合检索、可追溯回答和模型用量管理放在同一条工作流里，让团队可以知道答案来自哪里、谁可以看到它，以及系统运行成本是多少。
 
 项目地址：[github.com/Elysian-x-ai/ZhiShu](https://github.com/Elysian-x-ai/ZhiShu)
 
@@ -85,14 +85,14 @@ frontend/src/
 
 ### 1. 启动依赖服务
 
-Docker Compose 文件位于 `docs/docker-compose.yaml`：
+Docker Compose 文件位于 `docs/docker-compose.yaml`。在仓库根目录复制环境变量模板，按注释填写数据库、JWT、模型和对象存储配置，再启动依赖：
 
 ```bash
-cd docs
-docker compose up -d
+cp .env.example .env
+docker compose -f docs/docker-compose.yaml up -d
 ```
 
-首次启动前复制 `.env.example` 为 `.env`，填写数据库、JWT、模型和对象存储配置。默认前端地址为 `http://localhost:9527`，后端地址为 `http://localhost:8081`。
+默认前端地址为 `http://localhost:9527`，后端地址为 `http://localhost:8081`。
 
 ### 2. 启动后端
 

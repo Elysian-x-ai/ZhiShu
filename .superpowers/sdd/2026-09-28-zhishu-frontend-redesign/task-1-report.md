@@ -22,6 +22,6 @@ Commit: `f2c3369 feat: establish zhishu brand system`
 ## Follow-up Fix
 
 - Updated the loading-screen fallback color from `#646cff` to `#4f46e5`.
-- Updated the watermark default from `派聪明 PaiSmart` to `知枢 ZhiShu`.
+- Updated the watermark default to `知枢 ZhiShu`.
 - `cd frontend && pnpm typecheck`: passed.
 - `git diff --check`: passed.

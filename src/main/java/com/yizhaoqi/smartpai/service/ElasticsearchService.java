@@ -85,6 +85,20 @@ public class ElasticsearchService {
         }
     }
 
+    public void deleteByFileMd5AndUserId(String fileMd5, String userId) {
+        try {
+            DeleteByQueryRequest request = DeleteByQueryRequest.of(d -> d
+                    .index("knowledge_base")
+                    .query(q -> q.bool(b -> b
+                            .filter(f -> f.term(t -> t.field("fileMd5").value(fileMd5)))
+                            .filter(f -> f.term(t -> t.field("userId").value(userId)))))
+            );
+            esClient.deleteByQuery(request);
+        } catch (Exception e) {
+            throw new RuntimeException("删除用户文档失败", e);
+        }
+    }
+
     public long countByFileMd5(String fileMd5) {
         try {
             CountResponse response = esClient.count(c -> c
