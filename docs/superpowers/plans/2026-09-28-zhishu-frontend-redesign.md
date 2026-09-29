@@ -1,20 +1,20 @@
-# PaiSmart Frontend Redesign Implementation Plan
+# ZhiShu Frontend Redesign Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rebuild the PaiSmart frontend as a coherent dual-audience knowledge workspace, including the new 知枢 / ZhiShu presentation identity, a quieter application shell, focused user workspaces, and a scannable administrator experience.
+**Goal:** Rebuild the ZhiShu frontend as a coherent dual-audience knowledge workspace, including the 知枢 / ZhiShu presentation identity, a quieter application shell, focused user workspaces, and a scannable administrator experience.
 
 **Architecture:** Keep the existing Vue 3, Naive UI, UnoCSS, Pinia, Iconify, and generated-route architecture. Add a small shared brand component and shared page-frame styles, then update the shell and existing views in place so APIs, route names, auth roles, and persistence remain stable.
 
 **Tech Stack:** Vue 3 Composition API, TypeScript, Naive UI, UnoCSS, Iconify, Vite, Pinia, Playwright, pnpm.
 
-**Spec:** `docs/superpowers/specs/2026-09-28-paismart-frontend-redesign-design.md`
+**Spec:** `docs/superpowers/specs/2026-09-28-zhishu-frontend-redesign-design.md`
 
 ## Global Constraints
 
 - Frontend-only changes; do not rename backend endpoints, package metadata, repository identifiers, route names, or auth roles.
 - Use existing Vue, Naive UI, UnoCSS, Iconify, Pinia, and route-generation patterns; add no new UI library.
-- Product presentation name is `知枢` with `ZHISHU WORKSPACE` as the optional Latin subtitle; keep `PaiSmart` for repository/package compatibility.
+- Product presentation name is `知枢` with `ZHISHU WORKSPACE` as the optional Latin subtitle; keep legacy PaiSmart identifiers only for repository/package compatibility.
 - Avoid gradients, decorative blobs, emoji icons, nested cards, and exposed template/debug settings.
 - Support light/dark themes, keyboard focus, `prefers-reduced-motion`, 375px mobile, and desktop layouts.
 - Keep real chat WebSocket behavior, markdown, references, upload, search, preview, admin configuration, and masked secrets intact.

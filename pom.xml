@@ -11,8 +11,8 @@
     <groupId>com.yizhaoqi</groupId>
     <artifactId>SmartPAI</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>SmartPAI</name>
-    <description>SmartPAI</description>
+    <name>ZhiShu</name>
+    <description>知枢企业 RAG 知识工作台</description>
     <url/>
     <licenses>
         <license/>

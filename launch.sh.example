@@ -53,6 +53,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17
 export PATH=$JAVA_HOME/bin:$PATH
 export MVN_HOME=/root/soft/apache-maven-3.9.11
 
+# JAR 名称保留旧 artifactId，以兼容现有发布流程。
 JAR_NAME="SmartPAI-0.0.1-SNAPSHOT.jar"
 
 # 部署

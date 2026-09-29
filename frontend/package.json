@@ -1,27 +1,27 @@
 {
-  "name": "pi-smart",
+  "name": "zhishu-workspace",
   "type": "module",
   "version": "1.3.13",
-  "description": "PaiSmart",
+  "description": "知枢企业 RAG 知识工作台",
   "author": {
-    "name": "PaiSmart",
-    "url": "https://github.com/itwanger/PaiSmart.git"
+    "name": "知枢",
+    "url": "https://github.com/Elysian-x-ai/ZhiShu.git"
   },
   "license": "MIT",
-  "homepage": "https://github.com/itwanger/PaiSmart.git",
+  "homepage": "https://github.com/Elysian-x-ai/ZhiShu.git",
   "repository": {
-    "url": "https://github.com/itwanger/PaiSmart.git"
+    "url": "https://github.com/Elysian-x-ai/ZhiShu.git"
   },
   "bugs": {
-    "url": "https://github.com/itwanger/PaiSmart/issues"
+    "url": "https://github.com/Elysian-x-ai/ZhiShu/issues"
   },
   "keywords": [
     "ai",
     "rag",
     "llm",
     "chat",
-    "itwanger",
-    "pai-smart"
+    "zhishu",
+    "zhi-shu"
   ],
   "engines": {
     "node": ">=18.20.0",
@@ -126,5 +126,5 @@
     "commit-msg": "pnpm sa git-commit-verify",
     "pre-commit": "cd frontend && pnpm typecheck && pnpm lint && git diff --exit-code"
   },
-  "website": "https://github.com/itwanger/PaiSmart.git"
+  "website": "https://github.com/Elysian-x-ai/ZhiShu.git"
 }

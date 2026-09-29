@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-PaiSmart (派聪明) is an enterprise-grade AI knowledge management system built with RAG (Retrieval-Augmented Generation) technology. It provides intelligent document processing and retrieval capabilities using a modern tech stack including Spring Boot, Vue 3, Elasticsearch, and AI services.
+知枢 (ZhiShu) is an enterprise-grade AI knowledge workspace built with RAG (Retrieval-Augmented Generation) technology. It combines permission-aware retrieval, traceable citations, asynchronous document processing, model routing and usage controls using Spring Boot, Vue 3, Elasticsearch and AI services.
+
+The product-facing brand is 知枢 / ZhiShu. Legacy Java packages, the `PaiSmart` database and the `pai_smart` Compose project remain compatibility identifiers until a separate migration is planned.
 
 ## Development Environment Setup
 

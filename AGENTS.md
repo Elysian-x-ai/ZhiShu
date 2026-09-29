@@ -1,10 +1,10 @@
 # AGENTS.md
 
-This file is the agent-facing working agreement for the `PaiSmart` repository.
+This file is the agent-facing working agreement for the `知枢 (ZhiShu)` repository.
 
 ## Purpose
 
-PaiSmart (派聪明) is an enterprise AI knowledge management system built around a RAG workflow:
+知枢 (ZhiShu) is an enterprise AI knowledge workspace built around a RAG workflow:
 
 - Spring Boot backend
 - Vue 3 + TypeScript frontend
@@ -125,7 +125,11 @@ Do not stop at “frontend shows empty”; verify whether:
 
 ### Multi-tenant behavior
 
-PaiSmart uses organization tags and user/org relationships.
+知枢 uses organization tags and user/org relationships.
+
+The product brand is 知枢 / ZhiShu. Existing Java package names, database names and
+deployment paths may still use legacy PaiSmart identifiers for compatibility; do not
+rename those contracts without a migration plan.
 
 When changing queries or admin views, verify whether filtering is driven by:
 

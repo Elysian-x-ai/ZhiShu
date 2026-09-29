@@ -253,11 +253,11 @@ class ParseServiceUnitTest {
         String text = """
                 哥们 明年
 
-                  我 靠 派聪明 拿 到 的 日 常实习
+                  知 枢 支 持 来 源 可 追 溯 的 知 识 问 答
 
                   学 习 这人 么 快噢直接 用
 
-                  我 把 派 聪明放 第 一 个了，  感 觉 面试 官 都 围绕这
+                  我 把 知 枢 放 第 一 个了，  感 觉 面试 官 都 围绕这
                   问
                   个
 
@@ -267,20 +267,20 @@ class ParseServiceUnitTest {
         String normalized = normalizeLiteParseText(text);
 
         assertTrue(normalized.contains("哥们明年"));
-        assertTrue(normalized.contains("我靠派聪明拿到的日常实习"));
+        assertTrue(normalized.contains("知枢支持来源可追溯的知识问答"));
         assertTrue(normalized.contains("学习这人么快噢直接用"));
-        assertTrue(normalized.contains("我把派聪明放第一个了，感觉面试官都围绕这"));
+        assertTrue(normalized.contains("我把知枢放第一个了，感觉面试官都围绕这"));
         assertFalse(normalized.contains("No. 2 / 37"));
     }
 
     @Test
     void testNormalizeLiteParseText_CleansAliyunOcrPageOneOutputBeforeEmbedding() throws Exception {
         String text = """
-                    paismart-让天下所有的⾯渣都能逆袭
+                    zhishu-让团队知识可以被可靠检索
 
                 ⼤家好，我是⼆哥呀。
 
-                派聪明是 2025年 9 ⽉份上线的，截⽌到⽬前，已经取得了⾮常瞩⽬的成绩，我这⾥晒⼀下哈。
+                知枢是 2026年 9 ⽉份上线的，目标是让团队知识可以被可靠检索。
 
 
                 二哥，目前靠着星球面渣逆袭+rag项目+球友分
@@ -310,7 +310,7 @@ class ParseServiceUnitTest {
 
         String normalized = normalizeLiteParseText(text);
 
-        assertTrue(normalized.contains("派聪明是2025年9⽉份上线的"));
+        assertTrue(normalized.contains("知枢是2026年9⽉份上线的"));
         assertTrue(normalized.contains("二哥，目前靠着星球面渣逆袭+rag项目+球友分"));
         assertTrue(normalized.contains("享优质面经侥幸oc了深圳招银网络和合肥科大讯飞"));
         assertTrue(normalized.contains("那必须有"));
@@ -323,11 +323,11 @@ class ParseServiceUnitTest {
         String text = """
                 哥们 明年
 
-                  我 靠 派聪明 拿 到 的 日 常实习
+                  知 枢 支 持 来 源 可 追 溯 的 知 识 问 答
 
                   学 习 这人 么 快噢直接 用
 
-                  我 把 派 聪明放 第 一 个了，  感 觉 面试 官 都 围绕这
+                  我 把 知 枢 放 第 一 个了，  感 觉 面试 官 都 围绕这
                   问
                   个
 

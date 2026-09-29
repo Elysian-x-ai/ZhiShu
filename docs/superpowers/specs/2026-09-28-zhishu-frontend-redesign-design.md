@@ -1,8 +1,8 @@
-# PaiSmart Frontend Redesign
+# ZhiShu Frontend Redesign
 
 ## Context
 
-PaiSmart is an enterprise RAG workspace with two equally important audiences:
+ZhiShu is an enterprise RAG workspace with two equally important audiences:
 knowledge workers who chat with internal knowledge and administrators who
 operate the knowledge, model, usage, and account systems. The current Vue 3
 frontend is functional but still exposes many starter-template surfaces: an
@@ -21,7 +21,7 @@ backend APIs or authentication behavior.
 - Establish a reusable visual system that works in light, dark, desktop, and
   narrow mobile layouts.
 - Refresh the product identity with a new short name and a reusable logo mark,
-  while keeping PaiSmart as the repository and package compatibility label.
+  while keeping legacy PaiSmart identifiers only as repository and package compatibility labels.
 
 ## Brand Direction
 
