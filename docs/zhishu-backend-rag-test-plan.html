@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>知枢 · 测试工作台</title>
+  <style>
+    :root{
+      --bg:#f5f7fa;--panel:#fff;--ink:#172333;--muted:#66778a;--line:#dfe6ed;
+      --nav:#152232;--nav-muted:#9aacbd;--accent:#276d9b;--accent-dark:#1f577d;--accent-soft:#e8f2f8;
+      --ok:#167252;--ok-soft:#e7f5ef;--warn:#996313;--warn-soft:#fff5df;
+      --danger:#b24343;--danger-soft:#fdecec;--shadow:0 8px 24px rgba(0,0,0,.07);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    .app-shell{min-height:100vh;display:flex}
+    .sidebar{position:sticky;top:0;align-self:flex-start;width:250px;height:100vh;padding:24px 16px;background:var(--nav);color:#fff;display:flex;flex-direction:column}
+    .brand{display:flex;align-items:center;gap:10px;padding:0 10px 24px;border-bottom:1px solid rgba(255,255,255,.1)}
+    .brand-mark{width:34px;height:34px;border-radius:10px;background:#d8eaf5;color:#204963;display:grid;place-items:center;font-weight:800;letter-spacing:-.06em}
+    .brand-title{font-size:15px;font-weight:700;letter-spacing:.02em}.brand-sub{font-size:11px;color:var(--nav-muted);margin-top:2px}
+    .side-label{margin:26px 10px 8px;color:#718397;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+    .nav{display:grid;gap:3px}
+    .nav button{border:0;border-radius:9px;background:transparent;color:var(--nav-muted);text-align:left;padding:11px 12px;display:flex;align-items:center;gap:10px;transition:background .18s,color .18s,transform .18s}.nav button:focus-visible{outline:3px solid rgba(216,234,245,.75);outline-offset:2px}
+    .nav button:hover{background:rgba(255,255,255,.07);color:#fff}.nav button.active{background:#23435a;color:#fff;box-shadow:inset 3px 0 var(--accent)}
+    .nav-dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+    .side-foot{margin-top:auto;padding:14px 10px;color:#718397;font-size:12px;border-top:1px solid rgba(255,255,255,.1)}
+    .main{min-width:0;flex:1;padding:28px 38px 56px;max-width:1500px}
+    .topbar{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:26px}
+    .eyebrow{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+    h1{margin:5px 0 5px;font-size:28px;line-height:1.2;letter-spacing:-.025em}h2{margin:0;font-size:20px;letter-spacing:-.02em}h3{margin:0;font-size:15px}
+    .subtitle{color:var(--muted);max-width:760px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .btn{border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#fff;color:#304256;transition:background .18s,border-color .18s,transform .18s}.btn:hover{border-color:#afc3d2;background:#f8fafb}.btn:active{transform:translateY(1px)}.btn:focus-visible{outline:3px solid rgba(46,111,158,.2);outline-offset:2px}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}.btn.danger{color:var(--danger)}.btn.small{padding:6px 9px;font-size:12px}
+    .view{display:none}.view.active{display:block}
+    .hero{background:linear-gradient(105deg,#e8f2f8 0%,#f4f8fa 100%);border:1px solid #d4e3ec;border-radius:14px;padding:23px 25px;display:flex;justify-content:space-between;gap:24px;align-items:flex-end;margin-bottom:18px}
+    .hero h2{font-size:23px;color:#214c69}.hero p{margin:8px 0 0;color:#526b7c;max-width:690px}
+    .hero-meta{display:flex;gap:16px;color:#587083;font-size:12px;white-space:nowrap}.hero-meta strong{display:block;color:#214c69;font-size:18px;margin-top:2px}
+    .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 17px;box-shadow:var(--shadow)}.stat-label{color:var(--muted);font-size:12px}.stat-value{font-size:26px;line-height:1.2;font-weight:750;margin:7px 0 3px}.stat-note{color:var(--muted);font-size:12px}
+    .section-head{display:flex;justify-content:space-between;align-items:end;gap:14px;margin:28px 0 11px}.section-head p{margin:0;color:var(--muted);font-size:12px}
+    .module-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.module{appearance:none;text-align:left;font:inherit;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:17px;box-shadow:var(--shadow);color:var(--ink);transition:border-color .18s,box-shadow .18s,transform .18s}.module:hover{border-color:#a9c4d4;box-shadow:0 10px 25px rgba(0,0,0,.08);transform:translateY(-1px)}.module:focus-visible{outline:3px solid rgba(46,111,158,.2);outline-offset:2px}.module-top{display:flex;justify-content:space-between;align-items:start;gap:12px}.module h3{font-size:15px}.module p{margin:8px 0 14px;color:var(--muted);font-size:12px;min-height:38px}.module-foot{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}.module-count{display:flex;gap:10px}.module-count b{color:var(--ink)}
+    .pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700;white-space:nowrap}.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.danger{background:var(--danger-soft);color:var(--danger)}.pill.neutral{background:#eef2f5;color:#627386}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.panel-pad{padding:18px}
+    .split{display:grid;grid-template-columns:1.35fr .65fr;gap:14px}.method-list{display:grid;gap:9px}.method-row{display:grid;grid-template-columns:30px 1fr auto;gap:11px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line)}.method-row:last-child{border-bottom:0}.method-index{width:26px;height:26px;border-radius:7px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:750;font-size:12px}.method-row strong{display:block;font-size:13px}.method-row span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+    .toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select,.field input,.field select,.field textarea,.metric-input{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;padding:9px 10px;outline:0;color:var(--ink);transition:border-color .18s,box-shadow .18s}.toolbar input:focus,.toolbar select:focus,.field input:focus,.field select:focus,.field textarea:focus,.metric-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,111,158,.12)}.toolbar .search{max-width:330px}.toolbar select{width:auto;min-width:140px}
+    .case-list{display:grid;gap:8px}.case-row{display:grid;grid-template-columns:76px 1fr 160px 110px 74px;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 14px}.case-row:hover{border-color:#a9c4d4;box-shadow:0 6px 17px rgba(0,0,0,.06)}.case-id{font-weight:800;color:#315d7b;font-size:12px}.case-title{font-weight:650}.case-summary{color:var(--muted);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.case-method{color:#607285;font-size:12px}.case-actions{text-align:right}.tag{display:inline-flex;align-items:center;margin-top:5px;border-radius:5px;padding:2px 6px;font-size:10px;font-weight:800;letter-spacing:.04em}.tag.p0{background:#fdecec;color:var(--danger)}.tag.p1{background:var(--warn-soft);color:var(--warn)}.tag.p2{background:#edf1f4;color:#627386}
+    .metric-table{overflow:auto}.metric-table table{min-width:760px;border-collapse:collapse;width:100%}.metric-table th{background:#f8fafb;color:#617386;font-size:11px;font-weight:750;text-align:left;letter-spacing:.03em;text-transform:uppercase}.metric-table th,.metric-table td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}.metric-table tr:last-child td{border-bottom:0}.metric-table td:first-child{font-weight:650}.metric-input{min-width:100px}.metric-formula{color:var(--muted);font-size:12px}.metric-result{font-weight:700}.metric-result.ok{color:var(--ok)}.metric-result.pending{color:var(--muted)}.metric-result.warn{color:var(--warn)}
+    .metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.chart{padding:17px}.chart-bars{display:grid;gap:11px;margin-top:14px}.bar-line{display:grid;grid-template-columns:125px 1fr 55px;gap:10px;align-items:center;font-size:12px}.bar-track{height:9px;background:#edf1f4;border-radius:99px;overflow:hidden}.bar-fill{height:100%;background:var(--accent);border-radius:99px}.bar-fill.good{background:var(--ok)}.bar-fill.warn{background:#c58a2e}.bar-fill.bad{background:var(--danger)}
+    .record-layout{display:grid;grid-template-columns:330px 1fr;gap:14px}.form{display:grid;gap:12px}.field label{display:block;color:#54677a;font-size:12px;font-weight:650;margin-bottom:5px}.field textarea{min-height:94px;resize:vertical}.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.record-list{display:grid;gap:9px}.record{padding:14px 15px;border:1px solid var(--line);border-radius:9px;background:#fff}.record-head{display:flex;justify-content:space-between;gap:10px}.record-title{font-weight:700}.record-meta{font-size:12px;color:var(--muted);margin-top:3px}.record-body{margin-top:9px;color:#4d5d6e;font-size:13px;white-space:pre-wrap}.empty{padding:38px 18px;text-align:center;color:var(--muted);border:1px dashed #cbd6df;border-radius:9px}
+    .lab-layout{display:grid;grid-template-columns:minmax(340px,.9fr) minmax(420px,1.1fr);gap:14px}.lab-input{min-height:300px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55}.lab-actions{justify-content:flex-end;margin:14px 0 0}.lab-output{min-height:530px}.lab-output-head{display:flex;justify-content:space-between;align-items:start;gap:12px;border-bottom:1px solid var(--line);padding-bottom:13px}.lab-output-head p{color:var(--muted);font-size:12px;margin:4px 0 0}.lab-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:15px}.lab-metric{border:1px solid var(--line);border-radius:9px;padding:12px;background:#fbfcfd}.lab-metric-label{font-size:11px;color:var(--muted)}.lab-metric-value{font-size:21px;font-weight:750;margin-top:4px}.lab-metric-unit{font-size:11px;color:var(--muted);margin-left:4px}.lab-errors{margin-top:15px}.lab-errors h3{font-size:13px;margin-bottom:8px}.lab-error{padding:9px 10px;background:var(--danger-soft);border-radius:7px;color:#7c3535;font-size:12px;margin-top:7px;white-space:pre-wrap}.lab-output .empty{margin-top:18px}
+    .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}.compare-card{padding:17px;border:1px solid var(--line);border-radius:12px;background:#fff}.compare-card h3{margin-bottom:12px}.compare-card li{margin:7px 0;color:#4c5c6d}.compare-card li strong{color:var(--ink)}
+    .info{border:1px solid #d7e6ee;border-radius:9px;background:#f0f7fa;color:#456477;padding:11px 13px;font-size:12px;line-height:1.6}.case-method-box{margin-bottom:14px}.case-method-box strong{color:#274d65}.case-io{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.case-io>div{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fbfcfd}.case-io-label{display:block;color:#637487;font-size:11px;font-weight:750;margin-bottom:3px}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(10,22,35,.48);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}.modal-backdrop.open{display:flex}.modal{width:min(700px,100%);max-height:90vh;overflow:auto;border-radius:14px;background:#fff;box-shadow:0 24px 70px rgba(0,0,0,.22)}.modal-head{display:flex;justify-content:space-between;align-items:start;padding:19px 21px;border-bottom:1px solid var(--line)}.modal-head p{margin:4px 0 0;color:var(--muted);font-size:12px}.modal-body{padding:20px}.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line)}
+    .toast{position:fixed;right:22px;bottom:22px;z-index:30;padding:11px 14px;border-radius:8px;background:#172331;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.2);transform:translateY(18px);opacity:0;pointer-events:none;transition:.2s}.toast.show{transform:translateY(0);opacity:1}
+    .close{border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;padding:0 4px;border-radius:5px}.close:hover{background:#f1f4f6;color:var(--ink)}.close:focus-visible{outline:3px solid rgba(46,111,158,.2);outline-offset:2px}.hidden{display:none!important}
+    @media(max-width:1000px){.sidebar{width:210px}.main{padding:22px}.module-grid{grid-template-columns:repeat(2,1fr)}.split,.record-layout,.lab-layout{grid-template-columns:1fr}.case-row{grid-template-columns:70px 1fr 100px 80px}.case-method{display:none}}
+    @media(max-width:680px){.app-shell{display:block}.sidebar{position:static;width:auto;height:auto;padding:14px}.brand{padding-bottom:14px}.side-label,.side-foot{display:none}.nav{display:flex;overflow:auto;padding-top:10px}.nav button{white-space:nowrap;padding:9px 12px}.main{padding:18px 13px 40px}.topbar{display:block}.actions{justify-content:flex-start;margin-top:15px}.hero{display:block;padding:18px}.hero-meta{margin-top:16px}.stat-grid{grid-template-columns:1fr 1fr}.module-grid,.metric-grid,.compare{grid-template-columns:1fr}.case-row{grid-template-columns:62px 1fr 78px}.case-actions{grid-column:3;grid-row:1/3}.case-row .pill{justify-self:start}.field-row,.case-io{grid-template-columns:1fr}.lab-layout{display:block}.lab-output{margin-top:13px}.lab-metrics{grid-template-columns:1fr 1fr}.modal-backdrop{padding:10px}.modal-body{padding:16px}.modal-foot{padding:12px 16px}}
+    @media print{body{background:#fff}.sidebar,.actions,.toolbar,.case-actions,.modal-backdrop{display:none!important}.main{padding:0;max-width:none}.view{display:block!important}.panel,.stat,.module,.case-row,.compare-card{box-shadow:none}.hero{break-inside:avoid}.view{margin-bottom:28px}}
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">Z</div><div><div class="brand-title">知枢 · 测试工作台</div><div class="brand-sub">Test strategy & evidence</div></div></div>
+    <div class="side-label">工作区</div>
+    <nav class="nav" id="nav">
+      <button class="active" data-view="overview"><span class="nav-dot"></span>总览</button>
+      <button data-view="cases"><span class="nav-dot"></span>测试用例</button>
+      <button data-view="metrics"><span class="nav-dot"></span>指标面板</button>
+      <button data-view="lab"><span class="nav-dot"></span>数据实验室</button>
+      <button data-view="records"><span class="nav-dot"></span>执行记录</button>
+      <button data-view="methods"><span class="nav-dot"></span>测试方法</button>
+    </nav>
+    <div class="side-label">项目说明</div>
+    <div class="side-foot">针对知枢文档检索问答系统，记录后端、检索和可靠性测试证据。<br><br>所有输入仅保存在当前浏览器。</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><div class="eyebrow">ZhiShu / Quality workspace</div><h1 id="pageTitle">测试总览</h1><div class="subtitle" id="pageSubtitle">按模块跟踪测试覆盖、执行状态和可复核证据。</div></div>
+      <div class="actions"><button class="btn" id="exportBtn">导出 JSON</button><button class="btn" id="printBtn">打印</button><button class="btn danger" id="resetBtn">重置本地数据</button></div>
+    </div>
+
+    <section class="view active" id="view-overview">
+      <div class="hero"><div><h2>从“能跑”到“能解释”</h2><p>这份工作台把测试拆成数据一致性、权限安全、检索质量、流式可靠性和成本治理五条证据链。先执行 P0 用例，再补充性能与标注集结果。</p></div><div class="hero-meta"><div>用例<strong id="heroCases">0</strong></div><div>已完成<strong id="heroDone">0%</strong></div><div>缺陷<strong id="heroIssues">0</strong></div></div></div>
+      <div class="stat-grid">
+        <div class="stat"><div class="stat-label">全部用例</div><div class="stat-value" id="statTotal">0</div><div class="stat-note">覆盖上传、检索、问答与治理</div></div>
+        <div class="stat"><div class="stat-label">已通过</div><div class="stat-value" id="statPass">0</div><div class="stat-note" id="statPassNote">等待执行记录</div></div>
+        <div class="stat"><div class="stat-label">待处理</div><div class="stat-value" id="statTodo">0</div><div class="stat-note">优先从 P0 开始</div></div>
+        <div class="stat"><div class="stat-label">阻塞 / 失败</div><div class="stat-value" id="statBlocked">0</div><div class="stat-note">需要记录原因和证据</div></div>
+      </div>
+      <div class="section-head"><div><h2>模块进度</h2><p>点击模块可直接筛选对应测试用例。</p></div><button class="btn small" data-go="cases">查看全部用例</button></div>
+      <div class="module-grid" id="moduleGrid"></div>
+      <div class="split">
+        <div class="panel panel-pad"><div class="section-head" style="margin-top:0"><div><h2>建议执行顺序</h2><p>降低返工，先锁定高风险路径。</p></div></div><div class="method-list">
+          <div class="method-row"><div class="method-index">01</div><div><strong>基线与单元逻辑</strong><span>先跑 Maven 测试，确认切片、权限、状态和额度逻辑。</span></div><span class="pill neutral">快速反馈</span></div>
+          <div class="method-row"><div class="method-index">02</div><div><strong>数据链路</strong><span>从上传开始，核对 MySQL、Redis、MinIO、Kafka 和 ES 最终状态。</span></div><span class="pill neutral">一致性</span></div>
+          <div class="method-row"><div class="method-index">03</div><div><strong>安全与检索</strong><span>先做越权矩阵，再用标注问题比较 KNN、BM25 和混合策略。</span></div><span class="pill neutral">核心证据</span></div>
+          <div class="method-row"><div class="method-index">04</div><div><strong>故障与性能</strong><span>最后做故障注入、并发阶梯和长稳测试，保存原始数据。</span></div><span class="pill neutral">复核</span></div>
+        </div></div>
+        <div class="panel panel-pad"><div class="section-head" style="margin-top:0"><div><h2>关键口径</h2><p>面试时可以直接说明。</p></div></div><ul class="checklist">
+          <li>接口 200 不等于链路完成</li><li>Recall 与幻觉不是同一个指标</li><li>权限越界必须按条数统计</li><li>Usage 缺失时单独报告估算误差</li><li>没有压测数据不写性能结论</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-cases">
+      <div class="section-head" style="margin-top:0"><div><h2>测试用例</h2><p>每条用例都有测试方法、通过条件和“为什么这样做”。点击“执行”录入状态、备注与证据。</p></div><button class="btn primary" id="newRecordFromCases">新增执行记录</button></div>
+      <div class="toolbar"><input class="search" id="caseSearch" placeholder="搜索编号、场景或关键词"><select id="caseModule"><option value="">全部模块</option></select><select id="casePriority"><option value="">全部优先级</option><option value="P0">P0 核心</option><option value="P1">P1 重要</option><option value="P2">P2 探索</option></select><select id="caseStatus"><option value="">全部状态</option><option value="todo">待执行</option><option value="running">执行中</option><option value="passed">通过</option><option value="failed">失败</option><option value="blocked">阻塞</option></select></div>
+      <div class="case-list" id="caseList"></div>
+    </section>
+
+    <section class="view" id="view-metrics">
+      <div class="section-head" style="margin-top:0"><div><h2>指标面板</h2><p>只录入实测值；目标是测试口径，不是预填成绩。输入后自动保存。</p></div><span class="pill neutral" id="metricSaveState">本地保存</span></div>
+      <div class="panel metric-table"><table><thead><tr><th>指标</th><th>实测值</th><th>单位</th><th>计算口径</th><th>结果</th></tr></thead><tbody id="metricRows"></tbody></table></div>
+      <div class="metric-grid"><div class="panel chart"><h3>可靠性与安全</h3><div class="chart-bars" id="reliabilityChart"></div></div><div class="panel chart"><h3>检索质量与延迟</h3><div class="chart-bars" id="qualityChart"></div></div></div>
+      <div class="info" style="margin-top:14px">建议记录原始数据文件位置，而不是只填最终百分比：例如 Top-K JSON、k6 CSV、Kafka DLT 消息、MySQL/Redis/ES 快照。</div>
+    </section>
+
+    <section class="view" id="view-lab">
+      <div class="section-head" style="margin-top:0"><div><h2>数据实验室</h2><p>输入或导入原始测试数据，运行浏览器侧量化脚本。结果会同步到指标面板并保留原始错误样例。</p></div><span class="pill neutral">本地 runner</span></div>
+      <div class="lab-layout">
+        <div class="panel panel-pad">
+          <div class="field"><label for="labRunner">测试运行器</label><select id="labRunner"><option value="retrieval-eval">检索黄金集 · Recall / MRR</option><option value="latency-summary">延迟样本 · P50 / P95 / P99</option><option value="permission-audit">权限结果 · 越权审计</option></select></div>
+          <div class="field"><label for="labTopK">Top-K（仅检索评估使用）</label><input id="labTopK" type="number" min="1" step="1" value="5"></div>
+          <div class="field"><label for="labFile">上传 JSON / JSONL / CSV</label><input id="labFile" type="file" accept=".json,.jsonl,.csv,application/json,text/csv"></div>
+          <div class="field"><label for="labInput">测试数据</label><textarea id="labInput" class="lab-input" placeholder="粘贴 JSON、JSONL 或延迟 CSV。可点击右侧示例查看数据格式。"></textarea></div>
+          <div class="actions lab-actions"><button class="btn" id="labSample">填充示例</button><button class="btn" id="labClear">清空</button><button class="btn primary" id="labRun">运行量化</button></div>
+          <div class="info" style="margin-top:14px">当前 runner 只处理浏览器可安全读取的原始数据。Kafka、ES、Redis、数据库和 k6 结果后续由后端测试服务执行后导入。</div>
+        </div>
+        <div class="panel panel-pad lab-output"><div class="lab-output-head"><div><h3>量化结果</h3><p id="labSummary">等待运行</p></div><span class="pill neutral" id="labStatus">未运行</span></div><div id="labMetrics" class="lab-metrics"><div class="empty">运行后显示指标、样本数和错误样例。</div></div><div id="labErrors" class="lab-errors"></div></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-records">
+      <div class="section-head" style="margin-top:0"><div><h2>执行记录</h2><p>记录一次可复核的测试活动，便于之后整理简历和面试材料。</p></div><span class="pill neutral" id="recordCount">0 条记录</span></div>
+      <div class="record-layout"><div class="panel panel-pad"><h3 style="margin-bottom:14px">新增记录</h3><form class="form" id="recordForm">
+        <div class="field-row"><div class="field"><label for="recordDate">日期</label><input id="recordDate" type="date" required></div><div class="field"><label for="recordModule">模块</label><select id="recordModule" required></select></div></div>
+        <div class="field-row"><div class="field"><label for="recordStatus">结论</label><select id="recordStatus"><option value="passed">通过</option><option value="failed">失败</option><option value="blocked">阻塞</option><option value="observed">观察</option></select></div><div class="field"><label for="recordCase">用例编号</label><input id="recordCase" placeholder="例如 RET-03"></div></div>
+        <div class="field"><label for="recordTitle">记录标题</label><input id="recordTitle" placeholder="例如：权限矩阵回归测试" required></div>
+        <div class="field"><label for="recordInput">实际输入</label><textarea id="recordInput" placeholder="请求参数、文件样本、用户角色或并发配置"></textarea></div>
+        <div class="field"><label for="recordOutput">实际输出</label><textarea id="recordOutput" placeholder="响应、状态变化、日志摘要或错误信息"></textarea></div>
+        <div class="field"><label for="recordSummary">结果与发现</label><textarea id="recordSummary" placeholder="写清结论、异常和下一步处理" required></textarea></div>
+        <div class="field"><label for="recordEvidence">证据位置</label><input id="recordEvidence" placeholder="例如：test-artifacts/retrieval/run-01.json"></div>
+        <button class="btn primary" type="submit">保存执行记录</button>
+      </form></div><div class="record-list" id="recordList"></div></div>
+    </section>
+
+    <section class="view" id="view-methods">
+      <div class="section-head" style="margin-top:0"><div><h2>测试方法</h2><p>面试官关心的不只是“测了什么”，还会问“为什么这样测”。</p></div></div>
+      <div class="compare"><div class="compare-card"><h3>普通问答 Demo</h3><ul><li><strong>上传：</strong>接口返回 200 即结束。</li><li><strong>检索：</strong>凭几条问题主观判断好坏。</li><li><strong>权限：</strong>只验证登录，依赖前端隐藏。</li><li><strong>问答：</strong>确认页面能显示文字。</li><li><strong>结论：</strong>使用“稳定、快速、支持 RAG”等笼统描述。</li></ul></div><div class="compare-card"><h3>本项目的验证方式</h3><ul><li><strong>上传：</strong>分片乱序、重复、断点与 MD5 对账。</li><li><strong>检索：</strong>标注集比较 KNN、BM25、混合策略。</li><li><strong>权限：</strong>用户-组织-文档矩阵验证查询和资源接口。</li><li><strong>问答：</strong>验证停止、重连、状态和引用持久化。</li><li><strong>结论：</strong>保存原始数据，明确能力和边界。</li></ul></div></div>
+      <div class="section-head"><div><h2>指标计算</h2><p>把主观感受变成可复核的数字。</p></div></div>
+      <div class="panel panel-pad"><table><tr><th>指标</th><th>公式</th><th>适用场景</th><th>注意事项</th></tr><tr><td>Recall@K</td><td>Top-K 命中相关片段的问题数 / 有答案问题总数</td><td>检索覆盖率</td><td>需要人工标注集；不代表回答没有幻觉。</td></tr><tr><td>MRR@K</td><td>平均（1 / 第一个相关结果排名）</td><td>相关结果是否靠前</td><td>无相关结果按 0 计。</td></tr><tr><td>P95</td><td>排序后 95% 请求不超过的耗时</td><td>上传、检索、首块、异步任务</td><td>至少固定负载和重复轮次。</td></tr><tr><td>权限越界数</td><td>非授权身份返回的私有/非所属组织结果条数</td><td>检索和资源安全</td><td>必须按条数统计，不能平均。</td></tr><tr><td>回滚正确率</td><td>失败后额度/余额回到预期状态的次数 / 失败次数</td><td>Token 和支付流程</td><td>要同时核对 MySQL 与 Redis。</td></table></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="caseModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true"><div class="modal"><div class="modal-head"><div><h2 id="modalTitle">执行用例</h2><p id="modalMeta"></p></div><button class="close" id="closeModal" aria-label="关闭">×</button></div><div class="modal-body"><div class="info case-method-box" id="modalMethod"></div><div class="field"><label for="modalStatus">执行状态</label><select id="modalStatus"><option value="todo">待执行</option><option value="running">执行中</option><option value="passed">通过</option><option value="failed">失败</option><option value="blocked">阻塞</option></select></div><div class="field" style="margin-top:12px"><label for="modalInput">实际输入</label><textarea id="modalInput" placeholder="请求参数、文件样本、用户角色或并发配置"></textarea></div><div class="field" style="margin-top:12px"><label for="modalOutput">实际输出</label><textarea id="modalOutput" placeholder="响应、状态变化、日志摘要或错误信息"></textarea></div><div class="field" style="margin-top:12px"><label for="modalNote">结果与发现</label><textarea id="modalNote" placeholder="记录结论、异常和下一步处理"></textarea></div><div class="field" style="margin-top:12px"><label for="modalEvidence">证据位置</label><input id="modalEvidence" placeholder="日志、CSV、截图或快照路径"></div></div><div class="modal-foot"><button class="btn" id="cancelModal">取消</button><button class="btn primary" id="saveCase">保存状态</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="./zhishu-test-engine.js"></script>
+<script>
+(function(){
+  const KEY='zhishu-test-workbench-v2';
+  const modules=[
+    {id:'upload',name:'文档入库',desc:'分片、幂等、断点与对象一致性'},
+    {id:'async',name:'异步处理',desc:'Kafka、解析、切片、向量化与 DLT'},
+    {id:'retrieval',name:'检索与权限',desc:'KNN、BM25、权限过滤与引用'},
+    {id:'chat',name:'流式问答',desc:'WebSocket、停止、重连与持久化'},
+    {id:'governance',name:'模型治理',desc:'Provider、Token、限流与回滚'},
+    {id:'security',name:'安全与可观测',desc:'认证、越权、日志与对账'}
+  ];
+  const cases=[
+    ['UP-01','upload','P0','正常分片上传与合并','上传 5～20 MB 文件，核对状态、MinIO 对象和最终 MD5。','文件内容一致，状态为完成。','只看 200 无法证明文件没有损坏。'],
+    ['UP-02','upload','P0','乱序与重复分片幂等','打乱分片顺序，重复发送分片并重复调用 merge。','无重复 DB 行，最终文件按 chunkIndex 合并。','验证网络重试和并发请求不会破坏文件。'],
+    ['UP-03','upload','P0','断点续传与失效状态清理','中断上传后查询 Bitmap；删除一个 MinIO 分片再补传。','缺失分片可识别并继续，最终 MD5 一致。','验证 Redis 快状态与对象事实不一致时可修复。'],
+    ['UP-04','upload','P1','文件类型与大小边界','上传支持、未知、明确禁止和超过组织上限的文件。','返回正确状态码，不写入半成品。','输入校验应在进入异步链路前完成。'],
+    ['AS-01','async','P0','文档异步全链路','提交 TXT、DOCX、PDF，观察 PENDING→PROCESSING→COMPLETED。','ES 片段、权限字段、PDF 页码均正确。','消息发出不等于索引完成。'],
+    ['AS-02','async','P1','Embedding 短暂故障恢复','处理期间暂停 Embedding 后恢复，观察固定退避重试。','任务最终完成，额度无残留。','验证外部服务故障的恢复路径。'],
+    ['AS-03','async','P0','持续失败进入 DLT','持续阻断 Provider，观察第 4 次重试后的消息。','状态 FAILED，消息进入 file-processing-dlt。','避免坏消息无限重试阻塞队列。'],
+    ['RET-01','retrieval','P0','标注集 Recall/MRR','固定 50～100 条问题，保存 Top-K 结果并与标注比对。','输出 Recall@5、MRR@10 和错误样例。','把主观“搜得准”变成可复核证据。'],
+    ['RET-02','retrieval','P1','KNN/BM25/混合消融','同一数据集分别跑 KNN-only、BM25-only、混合检索。','比较 Recall、MRR、P95 和错误类型。','验证混合权重的收益与代价。'],
+    ['RET-03','retrieval','P0','权限矩阵与查询越权','以拥有者、成员、非成员、管理员查询同一问题。','非授权结果条数为 0。','权限必须在检索阶段生效。'],
+    ['RET-04','retrieval','P1','向量服务降级','暂停 Embedding API，再查询同一问题。','走纯文本路径，不直接返回 500。','保证外部服务异常时仍有基本搜索能力。'],
+    ['RET-05','retrieval','P1','引用字段一致性','调用 reference-detail，核对 fileMd5、chunkId、pageNumber 和原文。','引用能定位到对应文档位置。','回答可追溯比只展示文件名更可靠。'],
+    ['RET-06','retrieval','P2','相反结论边界观察','上传不同版本或相反结论文档并提问。','记录来源是否同时展示，不宣称完成仲裁。','主动暴露当前 RAG 能力边界。'],
+    ['CHAT-01','chat','P0','正常流式问答','抓取 WebSocket start/chunk/completion，查询生成状态和历史。','事件顺序正确，文本无重复，历史可查。','流式问题常出在收尾和持久化阶段。'],
+    ['CHAT-02','chat','P0','主动停止与上游取消','生成中 stop，检查 active stream、Redis 状态和追加内容。','上游取消，停止后不再追加。','同时影响用户体验和 Token 成本。'],
+    ['CHAT-03','chat','P1','断线恢复与旧连接保护','生成中断网，携 generationId 重连。','内容完整，旧连接不会误删新连接。','验证弱网恢复和 session 并发边界。'],
+    ['CHAT-04','chat','P1','工具调用预算与异常','连续触发 tool_call，或让搜索/摘要工具报错。','不超过 4 轮、8 次调用，不进入无限循环。','工具是新的执行分支，需要预算和失败出口。'],
+    ['GOV-01','governance','P1','Provider 运行时切换','切换 LLM/Embedding，连接测试后发起新请求。','新请求使用新配置，密钥脱敏。','验证配置热更新和安全边界。'],
+    ['GOV-02','governance','P0','Usage 精确与估算分开','分别测试返回 Usage 和不返回 Usage 的 Provider。','两种计量路径分别记录误差。','估算兜底不能冒充精确计量。'],
+    ['GOV-03','governance','P0','Token 预留结算回滚','在请求前、流式中、结束前分别制造失败。','无负余额、重复扣费和残留预算。','验证成本治理的账务一致性。'],
+    ['GOV-04','governance','P1','用户与全局限流','连续超过聊天、LLM、Embedding 的分钟/日窗口。','返回 429 和 retryAfterSeconds，窗口后恢复。','保护外部费用和服务稳定性。'],
+    ['PAY-01','governance','P0','支付回调幂等与到账','模拟成功、失败、重复和延迟支付回调。','订单状态正确，Token 不重复到账。','商业流程的核心是账务一致性。'],
+    ['SEC-01','security','P0','JWT 与角色边界','过期、篡改、缺失 Token，访问普通和管理员接口。','401/403 区分，身份不串用。','认证错误会扩大所有资源的风险。'],
+    ['SEC-02','security','P0','资源 ID 越权','修改 fileMd5、documentId、conversationId、generationId 后请求。','下载、删除、引用和生成状态均校验归属。','覆盖 URL 级和查询级越权。'],
+    ['SEC-03','security','P1','异常输入与错误响应','空查询、超长 query、非法 topK、损坏 PDF、超限文件。','错误可解释，不产生半成品或 500 泄漏。','边界输入是最常见的线上故障来源。'],
+    ['SEC-04','security','P1','链路日志可定位','按 requestId、generationId、fileMd5 串联日志，制造慢请求。','能定位到 Controller、Kafka、Provider 和最终状态。','可复现故障还需要可定位。'],
+    ['PERF-01','security','P1','检索并发阶梯','固定查询集，用 k6/JMeter 测 1/5/10/20/50 并发。','QPS、P50/P95/P99、错误率和 ES 资源曲线。','区分功能可用与负载下可用。'],
+    ['PERF-02','security','P1','WebSocket 长稳','并发连接、周期性问答，持续 30～60 分钟。','连接成功率、首块延迟、内存、Redis key 趋势。','发现连接泄漏和状态清理问题。']
+  ];
+  const metricDefs=[
+    ['uploadConsistency','分片一致性','%','MD5 一致组数 / 总组数','可靠性'],
+    ['asyncP95','异步端到端 P95','秒','合并完成到 COMPLETED 的 P95','性能'],
+    ['recall5','Recall@5','0～1','Top-5 命中相关片段的问题数 / 有答案问题数','检索'],
+    ['mrr10','MRR@10','0～1','第一个相关结果排名倒数的平均值','检索'],
+    ['permissionLeakage','权限越界数','条','非授权身份返回的私有/非所属组织结果条数','安全'],
+    ['stopCancel','上游取消成功率','%','停止后上游流取消且不再追加的次数 / 总次数','问答'],
+    ['resumeCompleteness','断线恢复完整度','%','恢复内容与最终内容一致率','问答'],
+    ['tokenError','Token 统计误差','%','系统计量与 Provider Usage 的相对误差','治理'],
+    ['rollbackRate','异常回滚正确率','%','失败后余额/预算恢复正确的次数 / 失败次数','治理'],
+    ['searchP95','检索 P95','ms','检索接口 95% 请求不超过的耗时','性能'],
+    ['firstToken','首块/首 Token 延迟','ms','发起请求到第一个流式块的耗时','性能']
+  ];
+  const moduleMap=Object.fromEntries(modules.map(x=>[x.id,x]));
+  const statusNames={todo:'待执行',running:'执行中',passed:'通过',failed:'失败',blocked:'阻塞',observed:'观察'};
+  const state=load();
+  let activeCase=null;
+  const $=id=>document.getElementById(id);
+  function load(){try{const raw=localStorage.getItem(KEY);if(raw){const x=JSON.parse(raw);return {caseState:x.caseState||{},metrics:x.metrics||{},records:x.records||[],labRuns:x.labRuns||[]}}}catch(e){}return {caseState:{},metrics:{},records:[],labRuns:[]}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('浏览器不允许本地保存，请导出 JSON 备份')}}
+  function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>el.classList.remove('show'),2200)}
+  function caseStatus(id){return state.caseState[id]?.status||'todo'}
+  function statusPill(status){const cls=status==='passed'?'ok':status==='failed'||status==='blocked'?'danger':status==='running'?'warn':'neutral';return '<span class="pill '+cls+'">'+statusNames[status]+'</span>'}
+  function setView(view){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const titles={overview:['测试总览','按模块跟踪测试覆盖、执行状态和可复核证据。'],cases:['测试用例','每条用例都有方法、通过条件和执行记录。'],metrics:['指标面板','录入实测结果，观察质量、安全和性能指标。'],lab:['数据实验室','输入原始数据，运行量化脚本并查看可复核结果。'],records:['执行记录','保存每次测试活动的输入、结果与证据位置。'],methods:['测试方法','说明为什么这样测，以及与普通问答 Demo 的区别。']};$('pageTitle').textContent=titles[view][0];$('pageSubtitle').textContent=titles[view][1];if(view==='overview')renderOverview();if(view==='cases')renderCases();if(view==='metrics')renderMetrics();if(view==='records')renderRecords();window.scrollTo({top:0,behavior:'smooth'})}
+  function renderOverview(){const counts=Object.values(state.caseState).reduce((a,x)=>{a[x.status||'todo']=(a[x.status||'todo']||0)+1;return a},{});const total=cases.length,done=counts.passed||0,blocked=(counts.failed||0)+(counts.blocked||0);$('statTotal').textContent=total;$('statPass').textContent=done;$('statTodo').textContent=total-done-blocked;$('statBlocked').textContent=blocked;$('statPassNote').textContent=total?'完成度 '+Math.round(done/total*100)+'%':'等待执行';$('heroCases').textContent=total;$('heroDone').textContent=Math.round(done/total*100)+'%';$('heroIssues').textContent=blocked;$('moduleGrid').innerHTML=modules.map(m=>{const list=cases.filter(c=>c[1]===m.id),passed=list.filter(c=>caseStatus(c[0])==='passed').length,issues=list.filter(c=>['failed','blocked'].includes(caseStatus(c[0]))).length;return '<button class="module" data-module="'+m.id+'"><div class="module-top"><h3>'+m.name+'</h3>'+statusPill(issues?'blocked':passed===list.length?'passed':'todo')+'</div><p>'+m.desc+'</p><div class="module-foot"><span>'+passed+'/'+list.length+' 已通过</span><span class="module-count"><b>'+issues+'</b> 问题</span></div></button>'}).join('');document.querySelectorAll('[data-module]').forEach(b=>b.addEventListener('click',()=>{setView('cases');$('caseModule').value=b.dataset.module;renderCases()}))}
+  function populateModuleSelects(){const opts='<option value="">选择模块</option>'+modules.map(m=>'<option value="'+m.id+'">'+m.name+'</option>').join('');$('recordModule').innerHTML=opts;$('caseModule').innerHTML='<option value="">全部模块</option>'+modules.map(m=>'<option value="'+m.id+'">'+m.name+'</option>').join('')}
+  function renderCases(){const q=$('caseSearch').value.trim().toLowerCase(),mod=$('caseModule').value,pri=$('casePriority').value,st=$('caseStatus').value;const list=cases.filter(c=>(!q||c.join(' ').toLowerCase().includes(q))&&(!mod||c[1]===mod)&&(!pri||c[2]===pri)&&(!st||caseStatus(c[0])===st));$('caseList').innerHTML=list.length?list.map(c=>'<div class="case-row"><div><div class="case-id">'+c[0]+'</div><span class="tag '+c[2].toLowerCase()+'">'+c[2]+'</span></div><div><div class="case-title">'+c[3]+'</div><div class="case-summary">'+c[4]+'</div></div><div class="case-method">'+moduleMap[c[1]].name+'</div><div>'+statusPill(caseStatus(c[0]))+'</div><div class="case-actions"><button class="btn small primary" data-open-case="'+c[0]+'">执行</button></div></div>').join(''):'<div class="empty">没有匹配的用例。调整筛选条件，或新增一条执行记录。</div>';document.querySelectorAll('[data-open-case]').forEach(b=>b.addEventListener('click',()=>openCase(b.dataset.openCase)))}
+  function openCase(id){const c=cases.find(x=>x[0]===id),saved=state.caseState[id]||{};activeCase=id;$('modalTitle').textContent=c[0]+' · '+c[3];$('modalMeta').textContent=moduleMap[c[1]].name+' · '+c[2]+' · '+statusNames[saved.status||'todo'];$('modalMethod').innerHTML='<strong>测试方法：</strong>'+c[4]+'<br><strong>通过条件：</strong>'+c[5]+'<br><strong>为什么这样做：</strong>'+c[6];$('modalStatus').value=saved.status||'todo';$('modalInput').value=saved.input||'';$('modalOutput').value=saved.output||'';$('modalNote').value=saved.note||'';$('modalEvidence').value=saved.evidence||'';$('caseModal').classList.add('open');$('caseModal').setAttribute('aria-hidden','false');setTimeout(()=>$('modalStatus').focus(),0)}
+  function closeCase(){$('caseModal').classList.remove('open');$('caseModal').setAttribute('aria-hidden','true');activeCase=null}
+  function saveCase(){if(!activeCase)return;state.caseState[activeCase]={status:$('modalStatus').value,input:$('modalInput').value,output:$('modalOutput').value,note:$('modalNote').value,evidence:$('modalEvidence').value,updatedAt:new Date().toISOString()};save();closeCase();renderCases();renderOverview();toast('用例状态已保存，可在执行记录中继续补充')}
+  function metricValue(id){const x=state.metrics[id];if(x===''||x===undefined||x===null)return null;const n=Number(x);return Number.isFinite(n)?n:null}
+  function metricResultMarkup(id,value){if(value===null)return '<span class="metric-result pending">待录入</span>';if(id==='permissionLeakage')return '<span class="metric-result '+(value===0?'ok':'warn')+'">'+(value===0?'通过':'需复核')+'</span>';return '<span class="metric-result ok">已记录</span>'}
+  function renderMetrics(){const rows=metricDefs.map(m=>{const value=metricValue(m[0]);const display=value===null?'':value;return '<tr><td>'+m[1]+'</td><td><input class="metric-input" data-metric="'+m[0]+'" type="number" step="any" value="'+display+'" placeholder="填写实测值"></td><td>'+m[2]+'</td><td class="metric-formula">'+m[3]+'</td><td data-metric-result="'+m[0]+'">'+metricResultMarkup(m[0],value)+'</td></tr>'}).join('');$('metricRows').innerHTML=rows;document.querySelectorAll('[data-metric]').forEach(el=>el.addEventListener('input',()=>{state.metrics[el.dataset.metric]=el.value;save();const cell=document.querySelector('[data-metric-result="'+el.dataset.metric+'"]');if(cell)cell.innerHTML=metricResultMarkup(el.dataset.metric,metricValue(el.dataset.metric));$('metricSaveState').textContent='已自动保存';renderMetricCharts()}));renderMetricCharts()}
+  function renderMetricCharts(){const percent=(id,max=100)=>{const v=metricValue(id);return v===null?null:Math.max(0,Math.min(100,v/max*100))};const bars=(items)=>items.map(x=>'<div class="bar-line"><span>'+x[0]+'</span><div class="bar-track"><div class="bar-fill '+(x[2]||'')+'" style="width:'+(x[1]===null?0:x[1])+'%"></div></div><b>'+(x[1]===null?'—':x[1].toFixed(1)+'%')+'</b></div>').join('');$('reliabilityChart').innerHTML=bars([['分片一致性',percent('uploadConsistency'), 'good'],['权限安全',metricValue('permissionLeakage')===null?null:(metricValue('permissionLeakage')===0?100:0),'good'],['主动停止',percent('stopCancel'),''],['断线恢复',percent('resumeCompleteness'),''],['异常回滚',percent('rollbackRate'),'good']]);$('qualityChart').innerHTML=bars([['Recall@5',percent('recall5',1),''],['MRR@10',percent('mrr10',1),''],['Token准确度',metricValue('tokenError')===null?null:Math.max(0,100-metricValue('tokenError')),'good'],['检索P95',metricValue('searchP95')===null?null:Math.max(0,100-Math.min(metricValue('searchP95')/1000*100,100)),'warn'],['首块延迟',metricValue('firstToken')===null?null:Math.max(0,100-Math.min(metricValue('firstToken')/3000*100,100)),'warn']])}
+  function renderMetricCharts(){const percent=(id,max=100)=>{const v=metricValue(id);return v===null?null:Math.max(0,Math.min(100,v/max*100))};const bars=(items)=>items.map(x=>'<div class="bar-line"><span>'+x[0]+'</span><div class="bar-track"><div class="bar-fill '+(x[2]||'')+'" style="width:'+(x[1]===null?0:x[1])+'%"></div></div><b>'+(x[1]===null?'—':x[1].toFixed(1)+'%')+'</b></div>').join('');$('reliabilityChart').innerHTML=bars([['分片一致性',percent('uploadConsistency'), 'good'],['权限安全',metricValue('permissionLeakage')===null?null:(metricValue('permissionLeakage')===0?100:0),'good'],['主动停止',percent('stopCancel'),''],['断线恢复',percent('resumeCompleteness'),''],['异常回滚',percent('rollbackRate'),'good']]);$('qualityChart').innerHTML=bars([['Recall@5',percent('recall5',1),''],['MRR@10',percent('mrr10',1),''],['Token准确度',metricValue('tokenError')===null?null:Math.max(0,100-metricValue('tokenError')),'good'],['检索P95',metricValue('searchP95')===null?null:Math.max(0,100-Math.min(metricValue('searchP95')/1000*100,100)),'warn'],['首块延迟',metricValue('firstToken')===null?null:Math.max(0,100-Math.min(metricValue('firstToken')/3000*100,100)),'warn']])}
+  function formatMetricValue(value){if(value===null||value===undefined)return '—';if(typeof value!=='number')return escapeHtml(value);return Number.isInteger(value)?String(value):value.toFixed(4).replace(/0+$/,'').replace(/\.$/,'')}
+  function labExample(runner){if(runner==='retrieval-eval')return JSON.stringify({k:5,queries:[{queryId:'q-01',relevantIds:['doc-a#1'],retrievedIds:['doc-b#2','doc-a#1','doc-c#1']},{queryId:'q-02',relevantIds:['doc-c#4'],retrievedIds:['doc-c#4','doc-a#2']}]},null,2);if(runner==='latency-summary')return 'latencyMs,status\n120,200\n180,200\n95,200\n430,500\n210,200';return JSON.stringify({cases:[{caseId:'owner',allowedIds:['doc-a'],returnedIds:['doc-a']},{caseId:'member',allowedIds:['doc-a','doc-b'],returnedIds:['doc-a','doc-b']},{caseId:'outsider',allowedIds:[],returnedIds:['doc-a']}]},null,2)}
+  function renderLabResult(result){const labels={recallAtK:'Recall@K',mrrAtK:'MRR@K',relevantCoverage:'相关片段覆盖率',p50Ms:'P50',p95Ms:'P95',p99Ms:'P99',meanMs:'平均延迟',errorRate:'错误率',leakageCount:'越权结果数',leakageRate:'越权率',checked:'检查样本数',missCount:'未命中数',sampleCount:'样本数',count:'样本数',k:'Top-K',passed:'通过判定'};const units={recallAtK:'',mrrAtK:'',relevantCoverage:'',p50Ms:'ms',p95Ms:'ms',p99Ms:'ms',meanMs:'ms',errorRate:'',leakageCount:'条',leakageRate:'',checked:'条',missCount:'条',sampleCount:'条',count:'条',k:'',passed:''};const percentKeys=new Set(['recallAtK','mrrAtK','relevantCoverage','errorRate','leakageRate']);$('labMetrics').innerHTML=Object.entries(result.metrics).map(([key,value])=>{const shown=percentKeys.has(key)&&typeof value==='number'?`${(value*100).toFixed(2)}%`:key==='passed'?(value?'通过':'需复核'):formatMetricValue(value);return '<div class="lab-metric"><div class="lab-metric-label">'+(labels[key]||key)+'</div><div class="lab-metric-value">'+shown+'<span class="lab-metric-unit">'+(units[key]||'')+'</span></div></div>'}).join('');const errors=result.errors||[];$('labErrors').innerHTML=errors.length?'<h3>错误样例（最多展示 50 条）</h3>'+errors.map(error=>'<div class="lab-error">'+escapeHtml(JSON.stringify(error))+'</div>').join(''):'<div class="info" style="margin-top:15px">没有发现需要复核的错误样例。</div>';}
+  function runLab(){try{const runner=$('labRunner').value;const input=ZhiShuTestEngine.parseText($('labInput').value,runner);const result=ZhiShuTestEngine.run(runner,input,{k:$('labTopK').value});const run={id:'run-'+Date.now(),runner,createdAt:new Date().toISOString(),result};state.labRuns=state.labRuns||[];state.labRuns.push(run);save();renderLabResult(result);$('labStatus').className='pill ok';$('labStatus').textContent='已完成';$('labSummary').textContent=`${result.sampleCount} 条样本 · ${new Date(run.createdAt).toLocaleString()}`;if(result.metrics.recallAtK!==undefined)state.metrics.recall5=result.metrics.recallAtK;if(result.metrics.mrrAtK!==undefined)state.metrics.mrr10=result.metrics.mrrAtK;if(result.metrics.p95Ms!==undefined)state.metrics.searchP95=result.metrics.p95Ms; if(result.metrics.leakageCount!==undefined)state.metrics.permissionLeakage=result.metrics.leakageCount;save();toast('量化完成，结果已同步到指标面板')}catch(error){$('labStatus').className='pill danger';$('labStatus').textContent='运行失败';$('labSummary').textContent=error.message;$('labMetrics').innerHTML='<div class="empty">请修正输入数据后重试。</div>';$('labErrors').innerHTML='';toast(error.message)}}
+  function renderRecords(){const list=state.records.slice().reverse();$('recordCount').textContent=list.length+' 条记录';$('recordList').innerHTML=list.length?list.map((r,i)=>'<article class="record"><div class="record-head"><div><div class="record-title">'+escapeHtml(r.title)+'</div><div class="record-meta">'+r.date+' · '+(moduleMap[r.module]?.name||r.module)+' · '+(r.caseId||'未关联用例')+'</div></div>'+statusPill(r.status)+'</div>'+(r.input?'<div class="record-body"><strong>输入：</strong>'+escapeHtml(r.input)+'</div>':'')+(r.output?'<div class="record-body"><strong>输出：</strong>'+escapeHtml(r.output)+'</div>':'')+'<div class="record-body"><strong>结论：</strong>'+escapeHtml(r.summary)+'</div>'+(r.evidence?'<div class="record-meta">证据：'+escapeHtml(r.evidence)+'</div>':'')+'</article>').join(''):'<div class="empty">还没有执行记录。完成一次用例后，把输入、结果和证据保存到这里。</div>'}
+  function escapeHtml(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function submitRecord(e){e.preventDefault();const r={date:$('recordDate').value,module:$('recordModule').value,status:$('recordStatus').value,caseId:$('recordCase').value,title:$('recordTitle').value,input:$('recordInput').value,output:$('recordOutput').value,summary:$('recordSummary').value,evidence:$('recordEvidence').value};state.records.push(r);save();e.target.reset();$('recordDate').value=new Date().toISOString().slice(0,10);renderRecords();renderOverview();toast('执行记录已保存')}
+  function exportJson(){const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),cases,state},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='zhishu-test-workbench.json';a.click();URL.revokeObjectURL(url);toast('JSON 已导出')}
+  function resetAll(){if(confirm('确认清空本浏览器中的测试状态、指标和执行记录？')){localStorage.removeItem(KEY);location.reload()}}
+  document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.go)));$('caseSearch').addEventListener('input',renderCases);$('caseModule').addEventListener('change',renderCases);$('casePriority').addEventListener('change',renderCases);$('caseStatus').addEventListener('change',renderCases);$('recordForm').addEventListener('submit',submitRecord);$('exportBtn').addEventListener('click',exportJson);$('printBtn').addEventListener('click',()=>window.print());$('resetBtn').addEventListener('click',resetAll);$('closeModal').addEventListener('click',closeCase);$('cancelModal').addEventListener('click',closeCase);$('saveCase').addEventListener('click',saveCase);$('caseModal').addEventListener('click',e=>{if(e.target.id==='caseModal')closeCase()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeCase)closeCase()});$('newRecordFromCases').addEventListener('click',()=>setView('records'));$('labRunner').addEventListener('change',()=>{$('labInput').value='';$('labStatus').className='pill neutral';$('labStatus').textContent='未运行';$('labSummary').textContent='等待运行'});$('labSample').addEventListener('click',()=>{$('labInput').value=labExample($('labRunner').value)});$('labClear').addEventListener('click',()=>{$('labInput').value='';$('labMetrics').innerHTML='<div class="empty">运行后显示指标、样本数和错误样例。</div>';$('labErrors').innerHTML='';$('labStatus').className='pill neutral';$('labStatus').textContent='未运行';$('labSummary').textContent='等待运行'});$('labRun').addEventListener('click',runLab);$('labFile').addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{$('labInput').value=String(reader.result||'');toast('测试数据已载入，请点击运行量化')};reader.onerror=()=>toast('文件读取失败');reader.readAsText(file)});
+  populateModuleSelects();$('recordDate').value=new Date().toISOString().slice(0,10);renderOverview();
+})();
+</script>
+</body>
+</html>
