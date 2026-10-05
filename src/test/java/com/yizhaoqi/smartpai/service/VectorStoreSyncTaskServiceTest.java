@@ -84,4 +84,22 @@ class VectorStoreSyncTaskServiceTest {
         assertEquals(VectorStoreSyncTask.Status.FAILED, task.getStatus());
         verify(repository).save(task);
     }
+
+    @Test
+    void retryKeepsOriginalFailureWhileRecordingLatestFailure() {
+        VectorStoreSyncTaskRepository repository = mock(VectorStoreSyncTaskRepository.class);
+        VectorStoreRouter router = mock(VectorStoreRouter.class);
+        VectorStoreSyncTaskService service = new VectorStoreSyncTaskService(repository, router, new ObjectMapper());
+        VectorStoreSyncTask task = service.newUpsertTask("file-md5", List.of(record()), "es", "milvus",
+                new IllegalStateException("first outage"));
+        task.setNextRetryAt(LocalDateTime.now().minusMinutes(1));
+        when(repository.findDueTasks(any(LocalDateTime.class))).thenReturn(List.of(task));
+        org.mockito.Mockito.doThrow(new IllegalStateException("second outage"))
+                .when(router).upsertOnProvider(any(), any());
+
+        service.retryDueTasks();
+
+        org.junit.jupiter.api.Assertions.assertTrue(task.getLastError().contains("first outage"));
+        org.junit.jupiter.api.Assertions.assertTrue(task.getLastError().contains("second outage"));
+    }
 }

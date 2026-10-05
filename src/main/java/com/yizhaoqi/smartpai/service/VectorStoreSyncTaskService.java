@@ -144,7 +144,7 @@ public class VectorStoreSyncTaskService {
         } catch (RuntimeException failure) {
             int retryCount = task.getRetryCount() + 1;
             task.setRetryCount(retryCount);
-            task.setLastError(message(failure));
+            task.setLastError(appendError(task.getLastError(), failure));
             if (isPermanentFailure(failure) || retryCount >= task.getMaxRetries()) {
                 task.setStatus(VectorStoreSyncTask.Status.FAILED);
                 task.setNextRetryAt(null);
@@ -182,7 +182,7 @@ public class VectorStoreSyncTaskService {
             return;
         }
         task.setStatus(VectorStoreSyncTask.Status.PENDING);
-        task.setLastError(message(failure));
+        task.setLastError(appendError(task.getLastError(), failure));
         task.setNextRetryAt(LocalDateTime.now());
         repository.save(task);
     }
@@ -201,6 +201,18 @@ public class VectorStoreSyncTaskService {
         }
         String text = failure.getMessage();
         return text == null || text.isBlank() ? failure.getClass().getSimpleName() : text;
+    }
+
+    private String appendError(String original, Throwable failure) {
+        String latest = message(failure);
+        if (latest == null || latest.isBlank()) {
+            return original;
+        }
+        if (original == null || original.isBlank() || original.contains(latest)) {
+            return original == null || original.isBlank() ? latest : original;
+        }
+        String combined = original + " | latest: " + latest;
+        return combined.length() <= 2000 ? combined : combined.substring(combined.length() - 2000);
     }
 
     private String normalize(String provider) {
