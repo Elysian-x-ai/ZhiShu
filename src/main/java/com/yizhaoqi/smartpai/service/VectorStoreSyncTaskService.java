@@ -11,6 +11,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -54,7 +55,7 @@ public class VectorStoreSyncTaskService {
         this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public synchronized VectorStoreSyncTask enqueueUpsert(String fileMd5, List<VectorRecord> records,
                                                           String sourceProvider, String targetProvider,
                                                           Throwable failure) {
@@ -70,10 +71,12 @@ public class VectorStoreSyncTaskService {
             suppressed.setNextRetryAt(null);
             return suppressed;
         }
-        return enqueue(key, fileMd5, null, eligibleRecords, sourceProvider, targetProvider,
+        VectorStoreSyncTask task = enqueue(key, fileMd5, null, eligibleRecords, sourceProvider, targetProvider,
                 VectorStoreSyncTask.OperationType.UPSERT, failure);
+        return reconcileUpsertAfterEnqueue(task, fileMd5, targetProvider, eligibleRecords);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public synchronized VectorStoreSyncTask enqueueDelete(String fileMd5, String userId,
                                                           String sourceProvider, String targetProvider,
                                                           Throwable failure) {
@@ -152,8 +155,35 @@ public class VectorStoreSyncTaskService {
         metrics.recordSyncEnqueued(targetProvider);
         inFlight.putIfAbsent(key, task);
         VectorStoreSyncTask stored = saveWithCollisionRecovery(task);
+        if (operation == VectorStoreSyncTask.OperationType.DELETE) {
+            // Make the tombstone visible before another instance scans and
+            // cancels stale upserts. Without an explicit flush the INSERT may
+            // remain deferred until transaction commit, leaving a race window.
+            repository.flush();
+        }
         inFlight.put(key, stored);
         return stored;
+    }
+
+    private VectorStoreSyncTask reconcileUpsertAfterEnqueue(VectorStoreSyncTask task,
+                                                            String fileMd5,
+                                                            String targetProvider,
+                                                            List<VectorRecord> records) {
+        if (task == null || task.getStatus() != VectorStoreSyncTask.Status.PENDING
+                || records == null || records.isEmpty()) {
+            return task;
+        }
+        List<VectorRecord> current = recordsAfterDelete(fileMd5, targetProvider, records);
+        if (current.size() == records.size()) {
+            return task;
+        }
+        if (current.isEmpty()) {
+            cancelTask(task);
+            return task;
+        }
+        refreshPayload(task, fileMd5, null, current);
+        repository.save(task);
+        return task;
     }
 
     private VectorStoreSyncTask saveWithCollisionRecovery(VectorStoreSyncTask task) {

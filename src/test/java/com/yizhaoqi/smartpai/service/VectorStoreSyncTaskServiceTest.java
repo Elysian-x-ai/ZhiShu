@@ -21,7 +21,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.inOrder;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 class VectorStoreSyncTaskServiceTest {
     private static VectorRecord record() {
@@ -246,5 +248,77 @@ class VectorStoreSyncTaskServiceTest {
 
         assertEquals(VectorStoreSyncTask.Status.CANCELLED, suppressed.getStatus());
         verify(repository, org.mockito.Mockito.never()).save(any(VectorStoreSyncTask.class));
+    }
+
+    @Test
+    void upsertSavedAfterDeleteScanIsCancelledByTheNewerTombstone() {
+        VectorStoreSyncTaskRepository repository = mock(VectorStoreSyncTaskRepository.class);
+        VectorStoreSyncTaskService service = new VectorStoreSyncTaskService(repository,
+                mock(VectorStoreRouter.class), new ObjectMapper());
+        VectorStoreSyncTask delete = new VectorStoreSyncTask();
+        delete.setId(2L);
+        delete.setFileMd5("file-md5");
+        delete.setTargetProvider("milvus");
+        delete.setOperationType(VectorStoreSyncTask.OperationType.DELETE);
+        delete.setStatus(VectorStoreSyncTask.Status.PENDING);
+        when(repository.findActiveDeletes("file-md5", "milvus", VectorStoreSyncTask.OperationType.DELETE,
+                Set.of(VectorStoreSyncTask.Status.PENDING, VectorStoreSyncTask.Status.RUNNING)))
+                .thenReturn(List.of(), List.of(delete));
+        doAnswer(invocation -> {
+            VectorStoreSyncTask task = invocation.getArgument(0);
+            if (task.getId() == null) {
+                task.setId(1L);
+            }
+            return task;
+        }).when(repository).save(any(VectorStoreSyncTask.class));
+
+        VectorStoreSyncTask upsert = service.enqueueUpsert("file-md5", List.of(record()), "es", "milvus",
+                new IllegalStateException("upsert outage"));
+
+        assertEquals(VectorStoreSyncTask.Status.CANCELLED, upsert.getStatus());
+        assertEquals(null, upsert.getNextRetryAt());
+    }
+
+    @Test
+    void deleteFlushesTombstoneBeforeCancellingPendingUpserts() {
+        VectorStoreSyncTaskRepository repository = mock(VectorStoreSyncTaskRepository.class);
+        VectorStoreSyncTaskService service = new VectorStoreSyncTaskService(repository,
+                mock(VectorStoreRouter.class), new ObjectMapper());
+        VectorStoreSyncTask pendingUpsert = service.newUpsertTask("file-md5", List.of(record()), "es", "milvus",
+                new IllegalStateException("upsert outage"));
+        pendingUpsert.setStatus(VectorStoreSyncTask.Status.PENDING);
+        when(repository.findByFileMd5AndTargetProviderAndOperationTypeAndStatusIn(
+                "file-md5", "milvus", VectorStoreSyncTask.OperationType.UPSERT,
+                Set.of(VectorStoreSyncTask.Status.PENDING, VectorStoreSyncTask.Status.RUNNING)))
+                .thenReturn(List.of(pendingUpsert));
+        doAnswer(invocation -> invocation.getArgument(0)).when(repository).save(any(VectorStoreSyncTask.class));
+
+        service.enqueueDelete("file-md5", null, "es", "milvus", new IllegalStateException("delete outage"));
+
+        InOrder order = inOrder(repository);
+        order.verify(repository).save(any(VectorStoreSyncTask.class));
+        order.verify(repository).flush();
+        order.verify(repository).findByFileMd5AndTargetProviderAndOperationTypeAndStatusIn(
+                "file-md5", "milvus", VectorStoreSyncTask.OperationType.UPSERT,
+                Set.of(VectorStoreSyncTask.Status.PENDING, VectorStoreSyncTask.Status.RUNNING));
+    }
+
+    @Test
+    void laterFailureDoesNotReuseSuccessfulHistoricalTaskGeneration() {
+        VectorStoreSyncTaskRepository repository = mock(VectorStoreSyncTaskRepository.class);
+        VectorStoreSyncTaskService service = new VectorStoreSyncTaskService(repository,
+                mock(VectorStoreRouter.class), new ObjectMapper());
+        VectorStoreSyncTask historical = service.newUpsertTask("file-md5", List.of(record()), "es", "milvus",
+                new IllegalStateException("old outage"));
+        historical.setStatus(VectorStoreSyncTask.Status.SUCCEEDED);
+        when(repository.findByIdempotencyKey(any())).thenReturn(Optional.of(historical));
+        doAnswer(invocation -> invocation.getArgument(0)).when(repository).save(any(VectorStoreSyncTask.class));
+
+        VectorStoreSyncTask next = service.enqueueUpsert("file-md5", List.of(record()), "es", "milvus",
+                new IllegalStateException("new outage"));
+
+        org.junit.jupiter.api.Assertions.assertNotEquals(historical.getIdempotencyKey(), next.getIdempotencyKey());
+        assertEquals(VectorStoreSyncTask.Status.PENDING, next.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("new outage", next.getLastError());
     }
 }
