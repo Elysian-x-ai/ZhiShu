@@ -17,6 +17,15 @@ app:
 elasticsearch:
   insecure-trust-all-certificates: false
 
+milvus:
+  enabled: ${MILVUS_ENABLED:false}
+  endpoint: ${MILVUS_ENDPOINT:http://localhost:19530}
+  token: ${MILVUS_TOKEN:}
+  database: ${MILVUS_DATABASE:default}
+  dimension: ${MILVUS_DIMENSION:2048}
+  metric-type: ${MILVUS_METRIC_TYPE:COSINE}
+  model-version: ${MILVUS_MODEL_VERSION:default}
+
 security:
   allowed-origins: ${SECURITY_ALLOWED_ORIGINS}
 

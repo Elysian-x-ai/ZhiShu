@@ -7,6 +7,8 @@ import com.yizhaoqi.smartpai.vector.VectorStore;
 import com.yizhaoqi.smartpai.vector.VectorStoreCapabilities;
 import com.yizhaoqi.smartpai.vector.VectorStoreHealth;
 import com.yizhaoqi.smartpai.vector.VectorStoreStats;
+import com.yizhaoqi.smartpai.vector.MilvusVectorStore;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -21,9 +23,12 @@ public class VectorStoreRouter implements VectorStore {
     private final Map<String, VectorStore> stores = new ConcurrentHashMap<>();
 
     @Autowired
-    public VectorStoreRouter(VectorStoreConfigService configService, ElasticsearchService elasticsearchService) {
+    public VectorStoreRouter(VectorStoreConfigService configService,
+                             ElasticsearchService elasticsearchService,
+                             ObjectProvider<MilvusVectorStore> milvusProvider) {
         this.configService = configService;
         this.stores.put(VectorStoreConfigService.ES, elasticsearchService);
+        milvusProvider.ifAvailable(store -> registerStore(VectorStoreConfigService.MILVUS, store));
     }
 
     public VectorStoreRouter(VectorStoreConfigService configService, Map<String, VectorStore> stores) {
@@ -36,6 +41,10 @@ public class VectorStoreRouter implements VectorStore {
             throw new IllegalArgumentException("provider 和 store 不能为空");
         }
         stores.put(provider.trim().toLowerCase(), store);
+    }
+
+    public String currentReadProvider() {
+        return configService.getSettings().runtime().readProvider();
     }
 
     @Override
@@ -55,12 +64,25 @@ public class VectorStoreRouter implements VectorStore {
     @Override
     public List<VectorSearchResult> search(VectorSearchQuery query) {
         VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
-        VectorStore readStore = requiredStoreOrNull(runtime.readProvider());
+        return searchOnProvider(runtime.readProvider(), query);
+    }
+
+    /** Executes a query against a named registered provider for application-level fusion. */
+    public List<VectorSearchResult> searchOnProvider(String provider, VectorSearchQuery query) {
+        VectorStore readStore = requiredStoreOrNull(provider);
         if (readStore == null) {
             return List.of();
         }
         try {
-            return readStore.search(query);
+            List<VectorSearchResult> results = readStore.search(query);
+            // Milvus is semantic-only. Keyword candidates must come from ES so hybrid
+            // search still works after the read provider is switched to Milvus.
+            if (results.isEmpty() && VectorStoreConfigService.MILVUS.equalsIgnoreCase(provider)
+                    && query.mode() == VectorSearchQuery.SearchMode.KEYWORD) {
+                VectorStore fallback = requiredStoreOrNull(VectorStoreConfigService.ES);
+                return fallback == null ? results : fallback.search(query);
+            }
+            return results;
         } catch (RuntimeException exception) {
             VectorStore fallback = requiredStoreOrNull(VectorStoreConfigService.ES);
             if (fallback == null || fallback == readStore) {

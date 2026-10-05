@@ -186,6 +186,15 @@ elasticsearch:
   init:
     enabled: ${ELASTICSEARCH_INIT_ENABLE:true}
 
+milvus:
+  enabled: ${MILVUS_ENABLED:false}
+  endpoint: ${MILVUS_ENDPOINT:http://localhost:19530}
+  token: ${MILVUS_TOKEN:}
+  database: ${MILVUS_DATABASE:default}
+  dimension: ${MILVUS_DIMENSION:2048}
+  metric-type: ${MILVUS_METRIC_TYPE:COSINE}
+  model-version: ${MILVUS_MODEL_VERSION:default}
+
 security:
   # WebSocket 与浏览器跨域白名单，支持 Origin pattern，多个来源用逗号分隔
   allowed-origins: ${SECURITY_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}

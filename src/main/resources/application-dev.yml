@@ -151,6 +151,15 @@ elasticsearch:
   password: ${ELASTICSEARCH_PASSWORD:}
   insecure-trust-all-certificates: ${ELASTICSEARCH_INSECURE_TRUST_ALL_CERTIFICATES:true}
 
+milvus:
+  enabled: ${MILVUS_ENABLED:false}
+  endpoint: ${MILVUS_ENDPOINT:http://localhost:19530}
+  token: ${MILVUS_TOKEN:}
+  database: ${MILVUS_DATABASE:default}
+  dimension: ${MILVUS_DIMENSION:2048}
+  metric-type: ${MILVUS_METRIC_TYPE:COSINE}
+  model-version: ${MILVUS_MODEL_VERSION:default}
+
 security:
   # 前端调试域名白名单，支持 Origin pattern
   allowed-origins: ${SECURITY_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
