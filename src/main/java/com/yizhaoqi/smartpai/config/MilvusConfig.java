@@ -5,8 +5,12 @@ import io.milvus.v2.client.MilvusClientV2;
 import io.milvus.v2.common.DataType;
 import io.milvus.v2.common.IndexParam;
 import io.milvus.v2.service.collection.request.CreateCollectionReq;
+import io.milvus.v2.service.collection.request.DescribeCollectionReq;
 import io.milvus.v2.service.collection.request.HasCollectionReq;
 import io.milvus.v2.service.collection.request.LoadCollectionReq;
+import io.milvus.v2.service.collection.response.DescribeCollectionResp;
+import io.milvus.v2.service.index.request.DescribeIndexReq;
+import io.milvus.v2.service.index.response.DescribeIndexResp;
 import io.milvus.v2.service.vector.request.DeleteReq;
 import io.milvus.v2.service.vector.request.QueryReq;
 import io.milvus.v2.service.vector.request.SearchReq;
@@ -20,15 +24,15 @@ import org.springframework.context.annotation.Configuration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.Locale;
 
 @Configuration
 public class MilvusConfig {
     static final class SdkMilvusOperations implements MilvusOperations {
         private final MilvusClientV2 client;
         private final String configuredMetricType;
-        private final Set<String> ensuredCollections = ConcurrentHashMap.newKeySet();
+        private final Map<String, CollectionSignature> ensuredCollections = new ConcurrentHashMap<>();
 
         SdkMilvusOperations(MilvusClientV2 client, String configuredMetricType) {
             this.client = client;
@@ -38,23 +42,27 @@ public class MilvusConfig {
         @Override
         public void ensureCollection(String collectionName, int dimension, String metricType) {
             requireClient();
-            if (ensuredCollections.contains(collectionName)) {
+            IndexParam.MetricType expectedMetric = metric(metricType);
+            if (dimension <= 0) {
+                throw new IllegalArgumentException("Milvus collection dimension must be greater than zero");
+            }
+            CollectionSignature expectedSignature = new CollectionSignature(dimension, expectedMetric);
+            if (expectedSignature.equals(ensuredCollections.get(collectionName))) {
                 return;
             }
             synchronized (ensuredCollections) {
-                if (ensuredCollections.contains(collectionName)) {
+                if (expectedSignature.equals(ensuredCollections.get(collectionName))) {
                     return;
                 }
                 Boolean exists = client.hasCollection(HasCollectionReq.builder()
                         .collectionName(collectionName)
                         .build());
                 if (!Boolean.TRUE.equals(exists)) {
-                    IndexParam.MetricType metric = metric(metricType);
                     IndexParam index = IndexParam.builder()
                             .fieldName("vector")
                             .indexName("vector_hnsw")
                             .indexType(IndexParam.IndexType.HNSW)
-                            .metricType(metric)
+                            .metricType(expectedMetric)
                             .extraParams(Map.of("M", 16, "efConstruction", 200))
                             .build();
                     CreateCollectionReq.CollectionSchema schema = CreateCollectionReq.CollectionSchema.builder()
@@ -83,12 +91,14 @@ public class MilvusConfig {
                                     scalarIndex("orgTag"),
                                     scalarIndex("isPublic")))
                             .build());
+                } else {
+                    validateExistingCollection(collectionName, dimension, expectedMetric);
                 }
                 client.loadCollection(LoadCollectionReq.builder()
                         .collectionName(collectionName)
                         .async(false)
                         .build());
-                ensuredCollections.add(collectionName);
+                ensuredCollections.put(collectionName, expectedSignature);
             }
         }
 
@@ -211,9 +221,56 @@ public class MilvusConfig {
 
         private static IndexParam.MetricType metric(String value) {
             try {
-                return IndexParam.MetricType.valueOf((value == null ? "COSINE" : value).trim().toUpperCase());
+                IndexParam.MetricType parsed = IndexParam.MetricType.valueOf(
+                        (value == null || value.isBlank() ? "COSINE" : value).trim().toUpperCase(Locale.ROOT));
+                if (parsed == IndexParam.MetricType.INVALID
+                        || parsed == IndexParam.MetricType.HAMMING
+                        || parsed == IndexParam.MetricType.JACCARD) {
+                    throw new IllegalArgumentException("Unsupported Milvus metric type: " + value);
+                }
+                return parsed;
             } catch (IllegalArgumentException exception) {
-                return IndexParam.MetricType.COSINE;
+                if (exception.getMessage() != null && exception.getMessage().startsWith("Unsupported Milvus metric type")) {
+                    throw exception;
+                }
+                throw new IllegalArgumentException("Unsupported Milvus metric type: " + value, exception);
+            }
+        }
+
+        private record CollectionSignature(int dimension, IndexParam.MetricType metricType) {
+        }
+
+        private void validateExistingCollection(String collectionName, int expectedDimension,
+                                                IndexParam.MetricType expectedMetric) {
+            DescribeCollectionResp description = client.describeCollection(DescribeCollectionReq.builder()
+                    .collectionName(collectionName)
+                    .build());
+            if (description == null || description.getCollectionSchema() == null) {
+                throw new IllegalStateException("Milvus collection " + collectionName + " has no readable schema");
+            }
+            CreateCollectionReq.FieldSchema vectorField = description.getCollectionSchema().getField("vector");
+            if (vectorField == null || vectorField.getDataType() != DataType.FloatVector
+                    || vectorField.getDimension() == null || vectorField.getDimension() != expectedDimension) {
+                Integer actualDimension = vectorField == null ? null : vectorField.getDimension();
+                throw new IllegalStateException("Milvus collection " + collectionName
+                        + " vector dimension mismatch: expected " + expectedDimension + ", actual " + actualDimension);
+            }
+
+            DescribeIndexResp indexDescription = client.describeIndex(DescribeIndexReq.builder()
+                    .collectionName(collectionName)
+                    .fieldName("vector")
+                    .build());
+            DescribeIndexResp.IndexDesc vectorIndex = indexDescription == null
+                    ? null : indexDescription.getIndexDescByFieldName("vector");
+            if (vectorIndex == null || vectorIndex.getMetricType() == null
+                    || vectorIndex.getMetricType() == IndexParam.MetricType.INVALID) {
+                throw new IllegalStateException("Milvus collection " + collectionName
+                        + " has no valid vector index metric");
+            }
+            if (vectorIndex.getMetricType() != expectedMetric) {
+                throw new IllegalStateException("Milvus collection " + collectionName
+                        + " metric mismatch: expected " + expectedMetric
+                        + ", actual " + vectorIndex.getMetricType());
             }
         }
 
