@@ -1,6 +1,9 @@
 package com.yizhaoqi.smartpai.service;
 
+import com.yizhaoqi.smartpai.client.EmbeddingClient;
+import com.yizhaoqi.smartpai.model.DocumentVector;
 import com.yizhaoqi.smartpai.model.VectorStoreMigration;
+import com.yizhaoqi.smartpai.repository.DocumentVectorRepository;
 import com.yizhaoqi.smartpai.repository.VectorStoreMigrationRepository;
 import com.yizhaoqi.smartpai.vector.ElasticsearchVectorStore;
 import com.yizhaoqi.smartpai.vector.VectorRecord;
@@ -19,6 +22,62 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.mockito.ArgumentCaptor;
 
 class VectorStoreMigrationServiceTest {
+    @Test
+    void reembedsFromMysqlWhenTargetModelChanges() {
+        VectorStoreMigrationRepository repository = mock(VectorStoreMigrationRepository.class);
+        DocumentVectorRepository documentRepository = mock(DocumentVectorRepository.class);
+        EmbeddingClient embeddingClient = mock(EmbeddingClient.class);
+        ElasticsearchVectorStore source = mock(ElasticsearchVectorStore.class);
+        VectorStoreRouter router = mock(VectorStoreRouter.class);
+        VectorStoreConfigService config = enabledMilvusConfig(3, "target:model:3");
+        DocumentVector document = new DocumentVector();
+        document.setFileMd5("f");
+        document.setChunkId(1);
+        document.setTextContent("re-embed me");
+        document.setUserId("u");
+        document.setOrgTag("org");
+        document.setPublic(true);
+        when(source.exportAll()).thenReturn(List.of(record(1)));
+        when(documentRepository.findAll()).thenReturn(List.of(document));
+        when(embeddingClient.embedForModelVersion(List.of("re-embed me"), "vector-migration", "target:model:3"))
+                .thenReturn(new EmbeddingClient.EmbeddingUsageResult(List.of(new float[]{0.1f, 0.2f, 0.3f}), 0,
+                        "target:model:3"));
+        when(router.healthByProvider()).thenReturn(Map.of("milvus", VectorStoreHealth.healthy("ok")));
+        when(router.countOnProvider("milvus", "f")).thenReturn(1L);
+        doAnswer(invocation -> invocation.getArgument(0)).when(repository).save(any(VectorStoreMigration.class));
+        VectorStoreMigrationService service = new VectorStoreMigrationService(repository, source, router, config,
+                documentRepository, embeddingClient);
+
+        VectorStoreMigration migration = service.start("milvus", "admin");
+
+        assertEquals(VectorStoreMigration.Status.SUCCEEDED, migration.getStatus());
+        ArgumentCaptor<List<VectorRecord>> batches = ArgumentCaptor.forClass(List.class);
+        verify(router).upsertOnProvider(org.mockito.Mockito.eq("milvus"), batches.capture());
+        assertEquals("f:1:target:model:3", batches.getValue().get(0).id());
+        assertEquals(3, batches.getValue().get(0).dimension());
+        verify(embeddingClient).embedForModelVersion(List.of("re-embed me"), "vector-migration", "target:model:3");
+    }
+
+    @Test
+    void failsModelChangeMigrationWhenMysqlHasNoSourceDocuments() {
+        VectorStoreMigrationRepository repository = mock(VectorStoreMigrationRepository.class);
+        DocumentVectorRepository documentRepository = mock(DocumentVectorRepository.class);
+        EmbeddingClient embeddingClient = mock(EmbeddingClient.class);
+        ElasticsearchVectorStore source = mock(ElasticsearchVectorStore.class);
+        VectorStoreRouter router = mock(VectorStoreRouter.class);
+        VectorStoreConfigService config = enabledMilvusConfig(3, "target:model:3");
+        when(source.exportAll()).thenReturn(List.of(record(1)));
+        when(documentRepository.findAll()).thenReturn(List.of());
+        doAnswer(invocation -> invocation.getArgument(0)).when(repository).save(any(VectorStoreMigration.class));
+        VectorStoreMigrationService service = new VectorStoreMigrationService(repository, source, router, config,
+                documentRepository, embeddingClient);
+
+        VectorStoreMigration migration = service.start("milvus", "admin");
+
+        assertEquals(VectorStoreMigration.Status.FAILED, migration.getStatus());
+        verify(router, org.mockito.Mockito.never()).upsertOnProvider(org.mockito.Mockito.anyString(), any());
+    }
+
     @Test
     void migratesEsRecordsInBatchesAndMarksMigrationSucceeded() {
         VectorStoreMigrationRepository repository = mock(VectorStoreMigrationRepository.class);
@@ -117,12 +176,16 @@ class VectorStoreMigrationServiceTest {
     }
 
     private static VectorStoreConfigService enabledMilvusConfig(int dimension) {
+        return enabledMilvusConfig(dimension, null);
+    }
+
+    private static VectorStoreConfigService enabledMilvusConfig(int dimension, String modelVersion) {
         VectorStoreConfigService config = mock(VectorStoreConfigService.class);
         VectorStoreConfigService.SettingsView defaults = VectorStoreConfigService.SettingsView.defaults();
         VectorStoreConfigService.ProviderView milvus = defaults.providers().get("milvus");
         milvus = new VectorStoreConfigService.ProviderView(milvus.provider(), milvus.displayName(), milvus.endpoint(),
                 milvus.databaseName(), milvus.collectionName(), dimension, milvus.metricType(), true,
-                false, milvus.credentialMasked());
+                false, milvus.credentialMasked(), modelVersion);
         when(config.getSettings()).thenReturn(new VectorStoreConfigService.SettingsView(
                 Map.of("es", defaults.providers().get("es"), "milvus", milvus),
                 new VectorStoreConfigService.RuntimeState("es", "es", false, null, "IDLE")));

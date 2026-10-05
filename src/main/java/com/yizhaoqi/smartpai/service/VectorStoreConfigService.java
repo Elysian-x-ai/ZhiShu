@@ -75,7 +75,8 @@ public class VectorStoreConfigService {
                     entity.getProviderCode(), entity.getDisplayName(), entity.getEndpoint(), entity.getDatabaseName(),
                     entity.getCollectionName(), entity.getDimension() == null ? fallback.dimension() : entity.getDimension(),
                     entity.getMetricType() == null ? fallback.metricType() : entity.getMetricType(), entity.isEnabled(),
-                    entity.isActive(), secretCryptoService.mask(credential)));
+                    entity.isActive(), secretCryptoService.mask(credential),
+                    entity.getModelVersion() == null ? fallback.modelVersion() : entity.getModelVersion()));
             if (entity.getReadProvider() != null && !entity.getReadProvider().isBlank()) {
                 runtime = new RuntimeState(entity.getReadProvider(),
                         entity.getWriteProvider() == null ? runtime.writeProvider() : entity.getWriteProvider(),
@@ -110,7 +111,9 @@ public class VectorStoreConfigService {
                     requireText(item.endpoint(), provider + " endpoint"), item.databaseName(), item.collectionName(),
                     dimension, item.metricType() == null ? "COSINE" : item.metricType(),
                     item.enabled() == null || item.enabled(), fallback != null && fallback.active(),
-                    fallback == null ? "" : fallback.credentialMasked());
+                    fallback == null ? "" : fallback.credentialMasked(),
+                    item.modelVersion() == null || item.modelVersion().isBlank()
+                            ? (fallback == null ? null : fallback.modelVersion()) : item.modelVersion().trim());
             RuntimeState runtime = currentSettings.runtime();
             if (Boolean.FALSE.equals(item.enabled())
                     && (provider.equals(runtime.readProvider()) || provider.equals(runtime.writeProvider())
@@ -126,6 +129,7 @@ public class VectorStoreConfigService {
             entity.setCollectionName(view.collectionName());
             entity.setDimension(view.dimension());
             entity.setMetricType(view.metricType());
+            entity.setModelVersion(view.modelVersion());
             entity.setEnabled(view.enabled());
             entity.setActive(view.active());
             entity.setUpdatedBy(updatedBy);
@@ -176,6 +180,7 @@ public class VectorStoreConfigService {
         entity.setDisplayName(nextSettings.providers().get(ES).displayName());
         entity.setEndpoint(nextSettings.providers().get(ES).endpoint());
         entity.setDimension(nextSettings.providers().get(ES).dimension());
+        entity.setModelVersion(nextSettings.providers().get(ES).modelVersion());
         entity.setEnabled(nextSettings.providers().get(ES).enabled());
         entity.setReadProvider(runtime.readProvider());
         entity.setWriteProvider(runtime.writeProvider());
@@ -198,6 +203,7 @@ public class VectorStoreConfigService {
         entity.setDisplayName(es.displayName());
         entity.setEndpoint(es.endpoint());
         entity.setDimension(es.dimension());
+        entity.setModelVersion(es.modelVersion());
         entity.setEnabled(es.enabled());
         entity.setReadProvider(runtime.readProvider());
         entity.setWriteProvider(runtime.writeProvider());
@@ -223,7 +229,7 @@ public class VectorStoreConfigService {
             MilvusStoreManager manager = milvusManagerProvider == null ? null : milvusManagerProvider.getIfAvailable();
             if (manager == null || !manager.testConnection(new MilvusStoreManager.ConnectionSettings(
                     true, request.endpoint(), request.credential(), view.databaseName(), view.dimension(),
-                    view.metricType(), null))) {
+                    view.metricType(), view.modelVersion()))) {
                 throw new IllegalArgumentException("Milvus 连接健康检查失败");
             }
         } else {
@@ -264,7 +270,7 @@ public class VectorStoreConfigService {
         boolean hadAdapter = manager.isAvailable();
         try {
             manager.refresh(new MilvusStoreManager.ConnectionSettings(true, view.endpoint(), token,
-                    view.databaseName(), view.dimension(), view.metricType(), null));
+                    view.databaseName(), view.dimension(), view.metricType(), view.modelVersion()));
             // MilvusStoreManager validates the new client before swapping it in;
             // avoid a second health probe here that could discard a valid adapter
             // during a transient network blip.
@@ -315,7 +321,7 @@ public class VectorStoreConfigService {
         Map<String, ProviderView> providers = new LinkedHashMap<>(currentSettings.providers());
         providers.put(MILVUS, new ProviderView(current.provider(), current.displayName(), current.endpoint(),
                 current.databaseName(), current.collectionName(), current.dimension(), current.metricType(),
-                current.enabled(), active, current.credentialMasked()));
+                current.enabled(), active, current.credentialMasked(), current.modelVersion()));
         currentSettings = new SettingsView(Map.copyOf(providers), currentSettings.runtime());
     }
 
@@ -339,7 +345,12 @@ public class VectorStoreConfigService {
 
     public record ProviderUpsertRequest(String provider, String endpoint, String databaseName,
                                         String collectionName, Integer dimension, String metricType,
-                                        String apiKey, Boolean enabled) {
+                                        String apiKey, Boolean enabled, String modelVersion) {
+        public ProviderUpsertRequest(String provider, String endpoint, String databaseName,
+                                     String collectionName, Integer dimension, String metricType,
+                                     String apiKey, Boolean enabled) {
+            this(provider, endpoint, databaseName, collectionName, dimension, metricType, apiKey, enabled, null);
+        }
     }
 
     public record UpdateVectorStoreRequest(List<ProviderUpsertRequest> providers) {
@@ -357,7 +368,13 @@ public class VectorStoreConfigService {
 
     public record ProviderView(String provider, String displayName, String endpoint, String databaseName,
                                String collectionName, Integer dimension, String metricType, boolean enabled,
-                               boolean active, String credentialMasked) {
+                               boolean active, String credentialMasked, String modelVersion) {
+        public ProviderView(String provider, String displayName, String endpoint, String databaseName,
+                            String collectionName, Integer dimension, String metricType, boolean enabled,
+                            boolean active, String credentialMasked) {
+            this(provider, displayName, endpoint, databaseName, collectionName, dimension, metricType,
+                    enabled, active, credentialMasked, null);
+        }
     }
 
     public record RuntimeState(String readProvider, String writeProvider, boolean dualWrite,
@@ -367,9 +384,10 @@ public class VectorStoreConfigService {
     public record SettingsView(Map<String, ProviderView> providers, RuntimeState runtime) {
         public static SettingsView defaults() {
             ProviderView es = new ProviderView(ES, "Elasticsearch", "http://localhost:9200", null,
-                    "knowledge_base", DEFAULT_DIMENSION, "COSINE", true, true, "");
+                    "knowledge_base", DEFAULT_DIMENSION, "COSINE", true, true, "", "aliyun:text-embedding-v4:2048");
             ProviderView milvus = new ProviderView(MILVUS, "Milvus", "http://localhost:19530", "default",
-                    "knowledge_base__text_embedding_v4__2048", DEFAULT_DIMENSION, "COSINE", false, false, "");
+                    "knowledge_base__text_embedding_v4__2048", DEFAULT_DIMENSION, "COSINE", false, false, "",
+                    "aliyun:text-embedding-v4:2048");
             return new SettingsView(Map.of(ES, es, MILVUS, milvus),
                     new RuntimeState(ES, ES, false, null, "IDLE"));
         }

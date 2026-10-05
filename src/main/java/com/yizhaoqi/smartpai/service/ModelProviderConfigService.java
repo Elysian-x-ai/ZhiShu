@@ -80,6 +80,44 @@ public class ModelProviderConfigService {
                 .orElseThrow(() -> new CustomException("未找到激活的模型配置: " + scope, HttpStatus.INTERNAL_SERVER_ERROR));
     }
 
+    /**
+     * Resolves a persisted embedding model version in the form
+     * {@code provider:model:dimension}. Migration uses this lookup so a target
+     * vector store can be rebuilt with a model different from the currently
+     * active upload model.
+     */
+    public ActiveProviderView getEmbeddingProviderByModelVersion(String modelVersion) {
+        if (modelVersion == null || modelVersion.isBlank()) {
+            return getActiveProvider(SCOPE_EMBEDDING);
+        }
+        String requested = modelVersion.trim();
+        ProviderConfigView matched = resolveScope(SCOPE_EMBEDDING, currentSettings).providers().stream()
+                .filter(ProviderConfigView::enabled)
+                .filter(provider -> buildModelVersion(provider).equals(requested))
+                .findFirst()
+                .orElseThrow(() -> new CustomException("未找到可用的 Embedding 模型版本: " + requested,
+                        HttpStatus.BAD_REQUEST));
+        String apiKey = resolveEmbeddingApiKey(matched.provider());
+        return new ActiveProviderView(matched.provider(), matched.displayName(), matched.apiStyle(),
+                normalizeOpenAiCompatibleBaseUrl(matched.apiBaseUrl()), matched.model(), apiKey,
+                matched.dimension());
+    }
+
+    private String buildModelVersion(ProviderConfigView provider) {
+        return provider.provider() + ":" + provider.model() + ":" + provider.dimension();
+    }
+
+    private String resolveEmbeddingApiKey(String provider) {
+        Optional<ModelProviderConfig> persisted = repository.findByConfigScopeAndProviderCode(SCOPE_EMBEDDING, provider);
+        if (persisted.isPresent()) {
+            return secretCryptoService.decrypt(persisted.get().getApiKeyCiphertext());
+        }
+        if ("aliyun".equals(provider)) {
+            return embeddingApiKey;
+        }
+        return null;
+    }
+
     public synchronized ScopeSettingsView updateScope(String scope, UpdateScopeRequest request, String updatedBy) {
         String normalizedScope = normalizeScope(scope);
         validateUpdateRequest(normalizedScope, request);

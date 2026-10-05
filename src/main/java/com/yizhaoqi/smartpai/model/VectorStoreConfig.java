@@ -44,6 +44,9 @@ public class VectorStoreConfig {
     @Column(name = "metric_type", length = 32)
     private String metricType;
 
+    @Column(name = "model_version", length = 255)
+    private String modelVersion;
+
     @Column(name = "credential_ciphertext", length = 2048)
     private String credentialCiphertext;
 

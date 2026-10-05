@@ -106,6 +106,7 @@ CREATE TABLE vector_store_configs (
                                     collection_name VARCHAR(255) DEFAULT NULL COMMENT 'Milvus collection 名称',
                                     embedding_dimension INT DEFAULT NULL COMMENT '向量维度',
                                     metric_type VARCHAR(32) DEFAULT NULL COMMENT '距离度量类型',
+                                    model_version VARCHAR(255) DEFAULT NULL COMMENT 'Embedding 模型版本',
                                     credential_ciphertext VARCHAR(2048) DEFAULT NULL COMMENT '加密认证信息',
                                     enabled BOOLEAN NOT NULL DEFAULT TRUE COMMENT '是否允许使用',
                                     active BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否作为当前后端',

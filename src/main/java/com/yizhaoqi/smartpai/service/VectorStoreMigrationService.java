@@ -1,10 +1,14 @@
 package com.yizhaoqi.smartpai.service;
 
+import com.yizhaoqi.smartpai.client.EmbeddingClient;
+import com.yizhaoqi.smartpai.model.DocumentVector;
 import com.yizhaoqi.smartpai.model.VectorStoreMigration;
+import com.yizhaoqi.smartpai.repository.DocumentVectorRepository;
 import com.yizhaoqi.smartpai.repository.VectorStoreMigrationRepository;
 import com.yizhaoqi.smartpai.vector.ElasticsearchVectorStore;
 import com.yizhaoqi.smartpai.vector.VectorRecord;
 import com.yizhaoqi.smartpai.vector.VectorStoreHealth;
+import com.yizhaoqi.smartpai.vector.VectorStoreId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,13 +25,25 @@ public class VectorStoreMigrationService {
     private final ElasticsearchVectorStore elasticsearchVectorStore;
     private final VectorStoreRouter router;
     private final VectorStoreConfigService configService;
+    private final DocumentVectorRepository documentVectorRepository;
+    private final EmbeddingClient embeddingClient;
     private final VectorStoreMetrics metrics;
 
     public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
                                        ElasticsearchVectorStore elasticsearchVectorStore,
                                        VectorStoreRouter router,
                                        VectorStoreConfigService configService) {
-        this(repository, elasticsearchVectorStore, router, configService, new VectorStoreMetrics());
+        this(repository, elasticsearchVectorStore, router, configService, null, null, new VectorStoreMetrics());
+    }
+
+    public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
+                                       ElasticsearchVectorStore elasticsearchVectorStore,
+                                       VectorStoreRouter router,
+                                       VectorStoreConfigService configService,
+                                       DocumentVectorRepository documentVectorRepository,
+                                       EmbeddingClient embeddingClient) {
+        this(repository, elasticsearchVectorStore, router, configService, documentVectorRepository, embeddingClient,
+                new VectorStoreMetrics());
     }
 
     @Autowired
@@ -35,11 +51,15 @@ public class VectorStoreMigrationService {
                                        ElasticsearchVectorStore elasticsearchVectorStore,
                                        VectorStoreRouter router,
                                        VectorStoreConfigService configService,
+                                       DocumentVectorRepository documentVectorRepository,
+                                       EmbeddingClient embeddingClient,
                                        VectorStoreMetrics metrics) {
         this.repository = repository;
         this.elasticsearchVectorStore = elasticsearchVectorStore;
         this.router = router;
         this.configService = configService;
+        this.documentVectorRepository = documentVectorRepository;
+        this.embeddingClient = embeddingClient;
         this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
     }
 
@@ -59,8 +79,7 @@ public class VectorStoreMigrationService {
         migration.setStatus(VectorStoreMigration.Status.RUNNING);
         migration = repository.save(migration);
         try {
-            List<VectorRecord> records = elasticsearchVectorStore.exportAll();
-            validateSourceCompatibility(targetView, records);
+            List<VectorRecord> records = loadRecordsForTarget(targetView);
             migration.setTotalCount(records.size());
             migration.setCheckpoint(0);
             metrics.recordMigrationStarted(migration.getSourceProvider(), migration.getTargetProvider(), records.size());
@@ -122,8 +141,7 @@ public class VectorStoreMigrationService {
         migration.setStatus(VectorStoreMigration.Status.RUNNING);
         repository.save(migration);
         try {
-            List<VectorRecord> records = elasticsearchVectorStore.exportAll();
-            validateSourceCompatibility(targetView, records);
+            List<VectorRecord> records = loadRecordsForTarget(targetView);
             long checkpoint = Math.max(0L, migration.getCheckpoint());
             migration.setTotalCount(records.size());
             for (int offset = (int) Math.min(checkpoint, records.size()); offset < records.size(); offset += 256) {
@@ -184,5 +202,64 @@ public class VectorStoreMigrationService {
         if (modelVersions.size() != 1) {
             throw new IllegalStateException("迁移需要重新生成向量：ES 中存在多个模型版本");
         }
+    }
+
+    private List<VectorRecord> loadRecordsForTarget(VectorStoreConfigService.ProviderView target) {
+        List<VectorRecord> sourceRecords = elasticsearchVectorStore.exportAll();
+        if (requiresReembedding(target, sourceRecords)) {
+            return reembedFromMySql(target);
+        }
+        validateSourceCompatibility(target, sourceRecords);
+        return sourceRecords;
+    }
+
+    private boolean requiresReembedding(VectorStoreConfigService.ProviderView target,
+                                        List<VectorRecord> records) {
+        if (records == null || records.isEmpty()) {
+            return false;
+        }
+        if (records.stream().anyMatch(record -> record.dimension() != target.dimension())) {
+            return true;
+        }
+        String targetModelVersion = target.modelVersion();
+        return targetModelVersion != null && !targetModelVersion.isBlank()
+                && records.stream().anyMatch(record -> !targetModelVersion.equals(record.modelVersion()));
+    }
+
+    private List<VectorRecord> reembedFromMySql(VectorStoreConfigService.ProviderView target) {
+        if (documentVectorRepository == null || embeddingClient == null) {
+            throw new IllegalStateException("目标模型或维度变化，需要配置文档仓库和 Embedding 客户端以执行重嵌入");
+        }
+        String targetModelVersion = target.modelVersion();
+        if (targetModelVersion == null || targetModelVersion.isBlank()) {
+            throw new IllegalStateException("目标向量库缺少 modelVersion，无法执行重嵌入");
+        }
+        List<DocumentVector> documents = documentVectorRepository.findAll();
+        if (documents == null || documents.isEmpty()) {
+            throw new IllegalStateException("目标模型或维度变化，但 MySQL 中没有可重嵌入的文档分块");
+        }
+        List<VectorRecord> result = new java.util.ArrayList<>(documents.size());
+        final int batchSize = 100;
+        for (int offset = 0; offset < documents.size(); offset += batchSize) {
+            List<DocumentVector> batch = documents.subList(offset, Math.min(offset + batchSize, documents.size()));
+            List<String> texts = batch.stream().map(DocumentVector::getTextContent).toList();
+            EmbeddingClient.EmbeddingUsageResult embedding = embeddingClient.embedForModelVersion(
+                    texts, "vector-migration", targetModelVersion);
+            if (embedding == null || embedding.vectors() == null || embedding.vectors().size() != batch.size()) {
+                throw new IllegalStateException("重嵌入返回数量与文档分块数量不一致");
+            }
+            if (embedding.modelVersion() != null && !targetModelVersion.equals(embedding.modelVersion())) {
+                throw new IllegalStateException("重嵌入返回模型版本与目标配置不一致");
+            }
+            for (int index = 0; index < batch.size(); index++) {
+                DocumentVector document = batch.get(index);
+                String id = VectorStoreId.stableId(document.getFileMd5(), document.getChunkId(), targetModelVersion);
+                result.add(new VectorRecord(id, document.getFileMd5(), document.getChunkId(), document.getTextContent(),
+                        document.getPageNumber(), document.getAnchorText(), embedding.vectors().get(index),
+                        targetModelVersion, target.dimension(), document.getUserId(), document.getOrgTag(),
+                        document.isPublic()));
+            }
+        }
+        return result;
     }
 }
