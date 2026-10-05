@@ -342,3 +342,9 @@
 - [x] **Step 6: Commit**
 
   `git add src/main/java src/main/resources src/test/java pom.xml docs/databases/ddl.sql && git commit -m "feat: complete ES and Milvus vector store integration"`
+
+## Follow-up hardening completed
+
+- Target vector-store configuration now persists `modelVersion`; migration resolves the configured embedding provider and re-embeds from MySQL `document_vectors` whenever target model or dimension differs.
+- Existing Milvus collections are introspected before loading; vector field type/dimension and index metric must match the configured schema, and unsupported metrics fail explicitly.
+- Milvus file counts use the SDK query iterator so migration validation remains correct beyond the single-query row limit.

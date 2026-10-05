@@ -108,6 +108,7 @@ Router 的选择依据包括 `readProvider`、`writeProvider`、`dualWrite`、�
 - `display_name`；
 - `endpoint`、`database_name`、`collection_name`；
 - `dimension`、`metric_type`；
+- `model_version`：目标向量库使用的 Embedding 模型版本，格式与 Embedding 客户端保持一致；
 - 加密保存的认证信息；
 - `enabled`、`active`；
 - `updated_by`、创建和更新时间。
@@ -193,7 +194,7 @@ updated_at
 
 ### 8.1 迁移来源
 
-当目标 Milvus 的模型版本和维度与现有 ES 一致时，优先从 ES 导出已有向量，避免重复消耗 Embedding Token。当模型或维度不一致时，从 MySQL `document_vectors` 读取文本并重新调用 Embedding 服务。
+当目标 Milvus 的模型版本和维度与现有 ES 一致时，优先从 ES 导出已有向量，避免重复消耗 Embedding Token。当模型或维度不一致时，从 MySQL `document_vectors` 读取文本并重新调用目标模型的 Embedding 服务。目标模型版本由向量库配置持久化，迁移过程按批次生成新向量并继续使用稳定 ID。
 
 ### 8.2 迁移任务
 
@@ -203,7 +204,7 @@ updated_at
 
 切换前必须完成：
 
-- ES 与 Milvus 文件数、chunk 数一致；
+- ES 与 Milvus 文件数、chunk 数一致；Milvus 计数使用 iterator 分批读取，不能受单次查询上限影响；
 - 所有向量维度与模型版本一致；
 - 个人、公开、组织文档的权限过滤结果无越权；
 - 引用所需的文件 MD5、chunk、页码和锚点完整；
@@ -300,4 +301,3 @@ vector_store.result.empty_rate
 7. 实现历史迁移、影子检索和校验；
 8. 在真实 ES/Milvus 环境执行集成和性能验证；
 9. 最后开放管理员切换和回滚操作。
-
