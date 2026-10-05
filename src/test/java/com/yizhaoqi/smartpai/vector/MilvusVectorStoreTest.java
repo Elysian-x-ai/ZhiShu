@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class MilvusVectorStoreTest {
@@ -35,7 +36,7 @@ class MilvusVectorStoreTest {
         MilvusOperations operations = mock(MilvusOperations.class);
         when(operations.search(any(), any(), any())).thenReturn(List.of(new VectorSearchResult(
                 "f:1:m", "f", 1, "text", 0.9, "u", "team", true, 3, "heading", "SEMANTIC")));
-        MilvusVectorStore store = new MilvusVectorStore(operations, 2, "COSINE");
+        MilvusVectorStore store = new MilvusVectorStore(operations, 2, "COSINE", "legacy-model");
 
         List<VectorSearchResult> results = store.search(new VectorSearchQuery(
                 List.of(1f, 2f), "", 5, "u", List.of("team"), true,
@@ -43,7 +44,48 @@ class MilvusVectorStoreTest {
 
         assertEquals(3, results.get(0).pageNumber());
         assertEquals("heading", results.get(0).anchorText());
-        verify(operations).search(eq("knowledge_base__default__2"), any(), eq("(userId == 'u' || orgTag == 'team' || isPublic == true)"));
+        verify(operations).search(eq("knowledge_base__legacy_model__2"), any(), eq("(userId == 'u' || orgTag == 'team' || isPublic == true)"));
+    }
+
+    @Test
+    void usesConfiguredModelVersionAfterRestart() {
+        MilvusOperations operations = mock(MilvusOperations.class);
+        MilvusVectorStore restartedStore = new MilvusVectorStore(
+                operations, 2, "COSINE", "aliyun:text-embedding-v4:2");
+
+        restartedStore.search(new VectorSearchQuery(
+                List.of(1f, 2f), "", 5, "u", List.of(), true,
+                VectorSearchQuery.SearchMode.SEMANTIC));
+
+        verify(operations).search(
+                eq("knowledge_base__aliyun_text_embedding_v4_2__2"), any(),
+                eq("(userId == 'u' || isPublic == true)"));
+    }
+
+    @Test
+    void refusesUnconfiguredModelVersionInsteadOfReadingDefaultCollection() {
+        MilvusOperations operations = mock(MilvusOperations.class);
+        MilvusVectorStore store = new MilvusVectorStore(operations, 2, "COSINE", "default");
+
+        assertThrows(IllegalStateException.class, () -> store.search(new VectorSearchQuery(
+                List.of(1f, 2f), "", 5, "u", List.of(), true,
+                VectorSearchQuery.SearchMode.SEMANTIC)));
+        verifyNoInteractions(operations);
+    }
+
+    @Test
+    void generatesMatchNoneFilterWhenNoAclIsProvided() {
+        MilvusOperations operations = mock(MilvusOperations.class);
+        MilvusVectorStore store = new MilvusVectorStore(
+                operations, 2, "COSINE", "aliyun:text-embedding-v4:2");
+
+        store.search(new VectorSearchQuery(
+                List.of(1f, 2f), "", 5, "", List.of(), false,
+                VectorSearchQuery.SearchMode.SEMANTIC));
+
+        verify(operations).search(
+                eq("knowledge_base__aliyun_text_embedding_v4_2__2"), any(),
+                eq("(isPublic == true && isPublic == false)"));
     }
 
     @Test

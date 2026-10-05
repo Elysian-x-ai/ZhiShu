@@ -8,10 +8,13 @@ import java.util.Objects;
 
 public class MilvusVectorStore implements VectorStore {
     private static final String BASE_COLLECTION = "knowledge_base";
+    private static final String DEFAULT_MODEL_VERSION = "default";
+    private static final String MATCH_NONE_FILTER = "(isPublic == true && isPublic == false)";
 
     private final MilvusOperations operations;
     private final int dimension;
     private final String metricType;
+    private final boolean modelVersionConfigured;
     private volatile String activeModelVersion;
 
     public MilvusVectorStore(MilvusOperations operations, int dimension, String metricType) {
@@ -26,7 +29,8 @@ public class MilvusVectorStore implements VectorStore {
         this.dimension = dimension;
         this.metricType = metricType == null || metricType.isBlank() ? "COSINE" : metricType.trim().toUpperCase(Locale.ROOT);
         this.activeModelVersion = activeModelVersion == null || activeModelVersion.isBlank()
-                ? "default" : activeModelVersion.trim();
+                ? DEFAULT_MODEL_VERSION : activeModelVersion.trim();
+        this.modelVersionConfigured = !DEFAULT_MODEL_VERSION.equalsIgnoreCase(this.activeModelVersion);
     }
 
     public static String collectionName(String modelVersion, int dimension) {
@@ -46,7 +50,9 @@ public class MilvusVectorStore implements VectorStore {
         // The active embedding model determines the collection used by subsequent reads.
         // This keeps the common upload-then-search path aligned while allowing an explicit
         // model-version override at construction time for migrations and cold starts.
-        this.activeModelVersion = records.get(0).modelVersion();
+        if (!modelVersionConfigured) {
+            this.activeModelVersion = records.get(0).modelVersion();
+        }
         records.stream().collect(java.util.stream.Collectors.groupingBy(record -> collectionName(record.modelVersion(), dimension)))
                 .forEach((collection, grouped) -> {
                     operations.ensureCollection(collection, dimension, metricType);
@@ -104,6 +110,10 @@ public class MilvusVectorStore implements VectorStore {
     }
 
     private String activeCollection() {
+        if (!modelVersionConfigured && DEFAULT_MODEL_VERSION.equalsIgnoreCase(activeModelVersion)) {
+            throw new IllegalStateException(
+                    "Milvus active model version is not configured; set milvus.model-version to the embedding model version");
+        }
         return collectionName(activeModelVersion, dimension);
     }
 
@@ -117,7 +127,7 @@ public class MilvusVectorStore implements VectorStore {
             filters.add("isPublic == true");
         }
         if (filters.isEmpty()) {
-            return "";
+            return MATCH_NONE_FILTER;
         }
         return "(" + String.join(" || ", filters) + ")";
     }
