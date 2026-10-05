@@ -120,6 +120,29 @@ CREATE TABLE vector_store_configs (
                                     UNIQUE KEY uk_vector_store_provider (provider_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='向量库运行配置';
 
+-- 向量库双写失败补偿任务。idempotency_key 保证同一稳定向量 ID 的失败只保留一条待重试记录。
+CREATE TABLE vector_store_sync_tasks (
+                                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                                    idempotency_key VARCHAR(512) NOT NULL,
+                                    operation_type VARCHAR(16) NOT NULL COMMENT 'UPSERT / DELETE',
+                                    file_md5 VARCHAR(128) NOT NULL,
+                                    user_id VARCHAR(128) DEFAULT NULL,
+                                    chunk_ids_json TEXT,
+                                    records_json LONGTEXT,
+                                    source_provider VARCHAR(64) NOT NULL,
+                                    target_provider VARCHAR(64) NOT NULL,
+                                    retry_count INT NOT NULL DEFAULT 0,
+                                    max_retries INT NOT NULL DEFAULT 10,
+                                    status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+                                    last_error VARCHAR(2000) DEFAULT NULL,
+                                    next_retry_at TIMESTAMP NULL DEFAULT NULL,
+                                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                                    UNIQUE KEY uk_vector_sync_idempotency (idempotency_key),
+                                    INDEX idx_vector_sync_due (status, next_retry_at),
+                                    INDEX idx_vector_sync_target (target_provider, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='向量库双写补偿任务';
+
 -- 充值套餐表
 CREATE TABLE recharge_packages (
                                    id INT AUTO_INCREMENT PRIMARY KEY COMMENT '套餐 ID（自增主键）',

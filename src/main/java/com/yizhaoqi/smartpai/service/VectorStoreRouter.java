@@ -12,27 +12,44 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class VectorStoreRouter implements VectorStore {
+    private static final Logger logger = LoggerFactory.getLogger(VectorStoreRouter.class);
     private final VectorStoreConfigService configService;
     private final Map<String, VectorStore> stores = new ConcurrentHashMap<>();
+    private final ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider;
+
+    public VectorStoreRouter(VectorStoreConfigService configService,
+                             ElasticsearchService elasticsearchService,
+                             ObjectProvider<MilvusVectorStore> milvusProvider) {
+        this(configService, elasticsearchService, milvusProvider, null);
+    }
 
     @Autowired
     public VectorStoreRouter(VectorStoreConfigService configService,
                              ElasticsearchService elasticsearchService,
-                             ObjectProvider<MilvusVectorStore> milvusProvider) {
+                             ObjectProvider<MilvusVectorStore> milvusProvider,
+                             ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider) {
         this.configService = configService;
+        this.syncTaskProvider = syncTaskProvider;
         this.stores.put(VectorStoreConfigService.ES, elasticsearchService);
         milvusProvider.ifAvailable(store -> registerStore(VectorStoreConfigService.MILVUS, store));
     }
 
     public VectorStoreRouter(VectorStoreConfigService configService, Map<String, VectorStore> stores) {
+        this(configService, stores, null);
+    }
+
+    public VectorStoreRouter(VectorStoreConfigService configService, Map<String, VectorStore> stores,
+                             VectorStoreSyncTaskService syncTaskService) {
         this.configService = configService;
+        this.syncTaskProvider = syncTaskService == null ? null : new FixedObjectProvider<>(syncTaskService);
         this.stores.putAll(stores);
     }
 
@@ -50,13 +67,15 @@ public class VectorStoreRouter implements VectorStore {
     @Override
     public void upsertBatch(List<VectorRecord> records) {
         VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
-        VectorStore primary = requiredStore(runtime.writeProvider());
+        String primaryProvider = runtime.writeProvider();
+        VectorStore primary = requiredStore(primaryProvider);
         primary.upsertBatch(records);
-        if (runtime.dualWrite()) {
-            String secondaryProvider = runtime.readProvider().equals(runtime.writeProvider())
-                    ? runtime.shadowProvider() : runtime.readProvider();
-            if (secondaryProvider != null && !secondaryProvider.isBlank()) {
+        String secondaryProvider = secondaryProvider(runtime);
+        if (secondaryProvider != null) {
+            try {
                 requiredStore(secondaryProvider).upsertBatch(records);
+            } catch (RuntimeException failure) {
+                enqueueUpsert(records, primaryProvider, secondaryProvider, failure);
             }
         }
     }
@@ -94,12 +113,47 @@ public class VectorStoreRouter implements VectorStore {
 
     @Override
     public void deleteByFile(String fileMd5) {
-        deleteOnConfiguredStores(store -> store.deleteByFile(fileMd5));
+        VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
+        String primaryProvider = runtime.writeProvider();
+        requiredStore(primaryProvider).deleteByFile(fileMd5);
+        String secondaryProvider = secondaryProvider(runtime);
+        if (secondaryProvider != null) {
+            try {
+                requiredStore(secondaryProvider).deleteByFile(fileMd5);
+            } catch (RuntimeException failure) {
+                enqueueDelete(fileMd5, null, primaryProvider, secondaryProvider, failure);
+            }
+        }
     }
 
     @Override
     public void deleteByFileAndUser(String fileMd5, String userId) {
-        deleteOnConfiguredStores(store -> store.deleteByFileAndUser(fileMd5, userId));
+        VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
+        String primaryProvider = runtime.writeProvider();
+        requiredStore(primaryProvider).deleteByFileAndUser(fileMd5, userId);
+        String secondaryProvider = secondaryProvider(runtime);
+        if (secondaryProvider != null) {
+            try {
+                requiredStore(secondaryProvider).deleteByFileAndUser(fileMd5, userId);
+            } catch (RuntimeException failure) {
+                enqueueDelete(fileMd5, userId, primaryProvider, secondaryProvider, failure);
+            }
+        }
+    }
+
+    /** Executes a retry against one adapter without re-entering dual-write routing. */
+    public void upsertOnProvider(String provider, List<VectorRecord> records) {
+        requiredStore(provider).upsertBatch(records);
+    }
+
+    /** Executes a retry against one adapter without re-entering dual-write routing. */
+    public void deleteOnProvider(String provider, String fileMd5, String userId) {
+        VectorStore store = requiredStore(provider);
+        if (userId == null || userId.isBlank()) {
+            store.deleteByFile(fileMd5);
+        } else {
+            store.deleteByFileAndUser(fileMd5, userId);
+        }
     }
 
     @Override
@@ -125,15 +179,31 @@ public class VectorStoreRouter implements VectorStore {
         return store.stats();
     }
 
-    private void deleteOnConfiguredStores(java.util.function.Consumer<VectorStore> operation) {
-        VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
-        List<String> providers = new ArrayList<>();
-        providers.add(runtime.writeProvider());
-        if (runtime.dualWrite() && runtime.readProvider() != null) {
-            providers.add(runtime.readProvider());
+    private String secondaryProvider(VectorStoreConfigService.RuntimeState runtime) {
+        if (!runtime.dualWrite()) {
+            return null;
         }
-        providers.stream().filter(java.util.Objects::nonNull).distinct()
-                .map(this::requiredStore).forEach(operation);
+        String secondary = runtime.writeProvider() != null && runtime.writeProvider().equals(runtime.readProvider())
+                ? runtime.shadowProvider() : runtime.readProvider();
+        return secondary == null || secondary.isBlank() || secondary.equalsIgnoreCase(runtime.writeProvider())
+                ? null : secondary;
+    }
+
+    private void enqueueUpsert(List<VectorRecord> records, String source, String target, RuntimeException failure) {
+        if (syncTaskProvider == null) {
+            logger.error("向量库双写次库失败且补偿服务未注册: source={}, target={}", source, target, failure);
+            return;
+        }
+        String fileMd5 = records == null || records.isEmpty() ? "unknown" : records.get(0).fileMd5();
+        syncTaskProvider.ifAvailable(service -> service.enqueueUpsert(fileMd5, records, source, target, failure));
+    }
+
+    private void enqueueDelete(String fileMd5, String userId, String source, String target, RuntimeException failure) {
+        if (syncTaskProvider == null) {
+            logger.error("向量库删除双写次库失败且补偿服务未注册: source={}, target={}, fileMd5={}", source, target, fileMd5, failure);
+            return;
+        }
+        syncTaskProvider.ifAvailable(service -> service.enqueueDelete(fileMd5, userId, source, target, failure));
     }
 
     private VectorStore requiredStore(String provider) {
@@ -146,5 +216,22 @@ public class VectorStoreRouter implements VectorStore {
 
     private VectorStore requiredStoreOrNull(String provider) {
         return provider == null ? null : stores.get(provider.toLowerCase());
+    }
+
+    private static final class FixedObjectProvider<T> implements ObjectProvider<T> {
+        private final T object;
+
+        private FixedObjectProvider(T object) {
+            this.object = object;
+        }
+
+        @Override public T getObject(Object... args) { return object; }
+        @Override public T getIfAvailable() { return object; }
+        @Override public T getIfUnique() { return object; }
+        @Override public T getIfAvailable(java.util.function.Supplier<T> supplier) { return object; }
+        @Override public T getIfUnique(java.util.function.Supplier<T> supplier) { return object; }
+        @Override public java.util.Iterator<T> iterator() { return java.util.List.of(object).iterator(); }
+        @Override public java.util.stream.Stream<T> stream() { return java.util.stream.Stream.of(object); }
+        @Override public java.util.stream.Stream<T> orderedStream() { return stream(); }
     }
 }
