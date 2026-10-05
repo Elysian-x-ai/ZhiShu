@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yizhaoqi.smartpai.model.VectorStoreSyncTask;
 import com.yizhaoqi.smartpai.repository.VectorStoreSyncTaskRepository;
 import com.yizhaoqi.smartpai.vector.VectorRecord;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,14 +31,24 @@ public class VectorStoreSyncTaskService {
     private final VectorStoreSyncTaskRepository repository;
     private final VectorStoreRouter router;
     private final ObjectMapper objectMapper;
+    private final VectorStoreMetrics metrics;
     private final Map<String, VectorStoreSyncTask> inFlight = new ConcurrentHashMap<>();
 
     public VectorStoreSyncTaskService(VectorStoreSyncTaskRepository repository,
                                      VectorStoreRouter router,
                                      ObjectMapper objectMapper) {
+        this(repository, router, objectMapper, new VectorStoreMetrics());
+    }
+
+    @Autowired
+    public VectorStoreSyncTaskService(VectorStoreSyncTaskRepository repository,
+                                     VectorStoreRouter router,
+                                     ObjectMapper objectMapper,
+                                     VectorStoreMetrics metrics) {
         this.repository = repository;
         this.router = router;
         this.objectMapper = objectMapper;
+        this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
     }
 
     @Transactional
@@ -100,6 +111,7 @@ public class VectorStoreSyncTaskService {
         }
         VectorStoreSyncTask task = buildTask(key, fileMd5, userId, records, sourceProvider,
                 targetProvider, operation, failure);
+        metrics.recordSyncEnqueued(targetProvider);
         inFlight.putIfAbsent(key, task);
         VectorStoreSyncTask stored = repository.save(task);
         inFlight.put(key, stored);
@@ -139,12 +151,14 @@ public class VectorStoreSyncTaskService {
                 router.deleteOnProvider(task.getTargetProvider(), task.getFileMd5(), task.getUserId());
             }
             task.setStatus(VectorStoreSyncTask.Status.SUCCEEDED);
+            metrics.recordSyncSucceeded(task.getTargetProvider());
             task.setLastError(null);
             task.setNextRetryAt(null);
         } catch (RuntimeException failure) {
             int retryCount = task.getRetryCount() + 1;
             task.setRetryCount(retryCount);
             task.setLastError(appendError(task.getLastError(), failure));
+            metrics.recordSyncFailed(task.getTargetProvider());
             if (isPermanentFailure(failure) || retryCount >= task.getMaxRetries()) {
                 task.setStatus(VectorStoreSyncTask.Status.FAILED);
                 task.setNextRetryAt(null);

@@ -4,6 +4,7 @@ import com.yizhaoqi.smartpai.model.VectorStoreMigration;
 import com.yizhaoqi.smartpai.repository.VectorStoreMigrationRepository;
 import com.yizhaoqi.smartpai.vector.ElasticsearchVectorStore;
 import com.yizhaoqi.smartpai.vector.VectorRecord;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,15 +17,26 @@ public class VectorStoreMigrationService {
     private final ElasticsearchVectorStore elasticsearchVectorStore;
     private final VectorStoreRouter router;
     private final VectorStoreConfigService configService;
+    private final VectorStoreMetrics metrics;
 
     public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
                                        ElasticsearchVectorStore elasticsearchVectorStore,
                                        VectorStoreRouter router,
                                        VectorStoreConfigService configService) {
+        this(repository, elasticsearchVectorStore, router, configService, new VectorStoreMetrics());
+    }
+
+    @Autowired
+    public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
+                                       ElasticsearchVectorStore elasticsearchVectorStore,
+                                       VectorStoreRouter router,
+                                       VectorStoreConfigService configService,
+                                       VectorStoreMetrics metrics) {
         this.repository = repository;
         this.elasticsearchVectorStore = elasticsearchVectorStore;
         this.router = router;
         this.configService = configService;
+        this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
     }
 
     @Transactional
@@ -46,16 +58,23 @@ public class VectorStoreMigrationService {
             List<VectorRecord> records = elasticsearchVectorStore.exportAll();
             migration.setTotalCount(records.size());
             migration.setCheckpoint(0);
+            metrics.recordMigrationStarted(migration.getSourceProvider(), migration.getTargetProvider(), records.size());
             final int batchSize = 256;
             for (int offset = 0; offset < records.size(); offset += batchSize) {
                 List<VectorRecord> batch = records.subList(offset, Math.min(offset + batchSize, records.size()));
                 router.upsertOnProvider(target, batch);
                 migration.setSuccessCount(migration.getSuccessCount() + batch.size());
                 migration.setCheckpoint(offset + batch.size());
+                metrics.recordMigrationProgress(migration.getSourceProvider(), migration.getTargetProvider(),
+                        migration.getTotalCount(), migration.getCheckpoint(), migration.getFailedCount(),
+                        migration.getStatus().name());
                 repository.save(migration);
             }
             migration.setStatus(VectorStoreMigration.Status.SUCCEEDED);
             migration.setLastError(null);
+            metrics.recordMigrationProgress(migration.getSourceProvider(), migration.getTargetProvider(),
+                    migration.getTotalCount(), migration.getCheckpoint(), migration.getFailedCount(),
+                    migration.getStatus().name());
             repository.save(migration);
             configService.markMigrationSucceeded(updatedBy);
             return migration;
@@ -63,6 +82,9 @@ public class VectorStoreMigrationService {
             migration.setStatus(VectorStoreMigration.Status.FAILED);
             migration.setFailedCount(Math.max(1, migration.getTotalCount() - migration.getSuccessCount()));
             migration.setLastError(failure.getMessage());
+            metrics.recordMigrationProgress(migration.getSourceProvider(), migration.getTargetProvider(),
+                    migration.getTotalCount(), migration.getCheckpoint(), migration.getFailedCount(),
+                    migration.getStatus().name());
             repository.save(migration);
             throw failure;
         }

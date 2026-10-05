@@ -12,6 +12,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,24 +26,34 @@ public class VectorStoreRouter implements VectorStore {
     private final VectorStoreConfigService configService;
     private final Map<String, VectorStore> stores = new ConcurrentHashMap<>();
     private final ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider;
+    private final VectorStoreMetrics metrics;
 
     public VectorStoreRouter(VectorStoreConfigService configService, ElasticsearchService elasticsearchService) {
-        this(configService, elasticsearchService, null, null);
+        this(configService, elasticsearchService, null, null, new VectorStoreMetrics());
     }
 
     public VectorStoreRouter(VectorStoreConfigService configService,
                              ElasticsearchService elasticsearchService,
                              ObjectProvider<MilvusVectorStore> milvusProvider) {
-        this(configService, elasticsearchService, milvusProvider, null);
+        this(configService, elasticsearchService, milvusProvider, null, new VectorStoreMetrics());
+    }
+
+    public VectorStoreRouter(VectorStoreConfigService configService,
+                             ElasticsearchService elasticsearchService,
+                             ObjectProvider<MilvusVectorStore> milvusProvider,
+                             ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider) {
+        this(configService, elasticsearchService, milvusProvider, syncTaskProvider, new VectorStoreMetrics());
     }
 
     @Autowired
     public VectorStoreRouter(VectorStoreConfigService configService,
                              ElasticsearchService elasticsearchService,
                              ObjectProvider<MilvusVectorStore> milvusProvider,
-                             ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider) {
+                             ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider,
+                             VectorStoreMetrics metrics) {
         this.configService = configService;
         this.syncTaskProvider = syncTaskProvider;
+        this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
         this.stores.put(VectorStoreConfigService.ES, elasticsearchService);
         if (milvusProvider != null) {
             milvusProvider.ifAvailable(store -> registerStore(VectorStoreConfigService.MILVUS, store));
@@ -49,13 +61,19 @@ public class VectorStoreRouter implements VectorStore {
     }
 
     public VectorStoreRouter(VectorStoreConfigService configService, Map<String, VectorStore> stores) {
-        this(configService, stores, null);
+        this(configService, stores, null, new VectorStoreMetrics());
     }
 
     public VectorStoreRouter(VectorStoreConfigService configService, Map<String, VectorStore> stores,
                              VectorStoreSyncTaskService syncTaskService) {
+        this(configService, stores, syncTaskService, new VectorStoreMetrics());
+    }
+
+    public VectorStoreRouter(VectorStoreConfigService configService, Map<String, VectorStore> stores,
+                             VectorStoreSyncTaskService syncTaskService, VectorStoreMetrics metrics) {
         this.configService = configService;
         this.syncTaskProvider = syncTaskService == null ? null : new FixedObjectProvider<>(syncTaskService);
+        this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
         this.stores.putAll(stores);
     }
 
@@ -75,12 +93,22 @@ public class VectorStoreRouter implements VectorStore {
         VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
         String primaryProvider = runtime.writeProvider();
         VectorStore primary = requiredStore(primaryProvider);
-        primary.upsertBatch(records);
+        long started = System.nanoTime();
+        try {
+            primary.upsertBatch(records);
+            recordOperation(primaryProvider, "upsert", started, true);
+        } catch (RuntimeException failure) {
+            recordOperation(primaryProvider, "upsert", started, false);
+            throw failure;
+        }
         String secondaryProvider = secondaryProvider(runtime);
         if (secondaryProvider != null) {
             try {
                 requiredStore(secondaryProvider).upsertBatch(records);
+                recordOperation(secondaryProvider, "upsert", started, true);
             } catch (RuntimeException failure) {
+                recordOperation(secondaryProvider, "upsert", started, false);
+                metrics.recordDualWriteFailure(primaryProvider, secondaryProvider);
                 enqueueUpsert(records, primaryProvider, secondaryProvider, failure);
             }
         }
@@ -98,21 +126,29 @@ public class VectorStoreRouter implements VectorStore {
         if (readStore == null) {
             return List.of();
         }
+        long started = System.nanoTime();
         try {
             List<VectorSearchResult> results = readStore.search(query);
+            recordOperation(provider, "search", started, true);
             // Milvus is semantic-only. Keyword candidates must come from ES so hybrid
             // search still works after the read provider is switched to Milvus.
             if (results.isEmpty() && VectorStoreConfigService.MILVUS.equalsIgnoreCase(provider)
                     && query.mode() == VectorSearchQuery.SearchMode.KEYWORD) {
                 VectorStore fallback = requiredStoreOrNull(VectorStoreConfigService.ES);
-                return fallback == null ? results : fallback.search(query);
+                if (fallback == null) {
+                    return results;
+                }
+                metrics.recordFallback(provider, VectorStoreConfigService.ES);
+                return fallback.search(query);
             }
             return results;
         } catch (RuntimeException exception) {
+            recordOperation(provider, "search", started, false);
             VectorStore fallback = requiredStoreOrNull(VectorStoreConfigService.ES);
             if (fallback == null || fallback == readStore) {
                 throw exception;
             }
+            metrics.recordFallback(provider, VectorStoreConfigService.ES);
             return fallback.search(query);
         }
     }
@@ -121,12 +157,22 @@ public class VectorStoreRouter implements VectorStore {
     public void deleteByFile(String fileMd5) {
         VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
         String primaryProvider = runtime.writeProvider();
-        requiredStore(primaryProvider).deleteByFile(fileMd5);
+        long started = System.nanoTime();
+        try {
+            requiredStore(primaryProvider).deleteByFile(fileMd5);
+            recordOperation(primaryProvider, "delete", started, true);
+        } catch (RuntimeException failure) {
+            recordOperation(primaryProvider, "delete", started, false);
+            throw failure;
+        }
         String secondaryProvider = secondaryProvider(runtime);
         if (secondaryProvider != null) {
             try {
                 requiredStore(secondaryProvider).deleteByFile(fileMd5);
+                recordOperation(secondaryProvider, "delete", started, true);
             } catch (RuntimeException failure) {
+                recordOperation(secondaryProvider, "delete", started, false);
+                metrics.recordDualWriteFailure(primaryProvider, secondaryProvider);
                 enqueueDelete(fileMd5, null, primaryProvider, secondaryProvider, failure);
             }
         }
@@ -136,12 +182,22 @@ public class VectorStoreRouter implements VectorStore {
     public void deleteByFileAndUser(String fileMd5, String userId) {
         VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
         String primaryProvider = runtime.writeProvider();
-        requiredStore(primaryProvider).deleteByFileAndUser(fileMd5, userId);
+        long started = System.nanoTime();
+        try {
+            requiredStore(primaryProvider).deleteByFileAndUser(fileMd5, userId);
+            recordOperation(primaryProvider, "delete", started, true);
+        } catch (RuntimeException failure) {
+            recordOperation(primaryProvider, "delete", started, false);
+            throw failure;
+        }
         String secondaryProvider = secondaryProvider(runtime);
         if (secondaryProvider != null) {
             try {
                 requiredStore(secondaryProvider).deleteByFileAndUser(fileMd5, userId);
+                recordOperation(secondaryProvider, "delete", started, true);
             } catch (RuntimeException failure) {
+                recordOperation(secondaryProvider, "delete", started, false);
+                metrics.recordDualWriteFailure(primaryProvider, secondaryProvider);
                 enqueueDelete(fileMd5, userId, primaryProvider, secondaryProvider, failure);
             }
         }
@@ -185,6 +241,19 @@ public class VectorStoreRouter implements VectorStore {
         return store.stats();
     }
 
+    /** Returns health for every registered adapter, including inactive adapters. */
+    public Map<String, VectorStoreHealth> healthByProvider() {
+        Map<String, VectorStoreHealth> result = new LinkedHashMap<>();
+        stores.forEach((provider, store) -> {
+            try {
+                result.put(provider, store.health());
+            } catch (RuntimeException failure) {
+                result.put(provider, VectorStoreHealth.unavailable("health check failed: " + failure.getMessage()));
+            }
+        });
+        return Map.copyOf(result);
+    }
+
     private String secondaryProvider(VectorStoreConfigService.RuntimeState runtime) {
         if (!runtime.dualWrite()) {
             return null;
@@ -222,6 +291,11 @@ public class VectorStoreRouter implements VectorStore {
 
     private VectorStore requiredStoreOrNull(String provider) {
         return provider == null ? null : stores.get(provider.toLowerCase());
+    }
+
+    private void recordOperation(String provider, String operation, long started, boolean success) {
+        metrics.recordOperation(provider, operation,
+                Duration.ofNanos(Math.max(0L, System.nanoTime() - started)), success);
     }
 
     private static final class FixedObjectProvider<T> implements ObjectProvider<T> {
