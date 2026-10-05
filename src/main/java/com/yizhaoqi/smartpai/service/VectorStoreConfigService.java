@@ -102,7 +102,8 @@ public class VectorStoreConfigService {
             if (dimension <= 0) {
                 throw new IllegalArgumentException("向量维度必须大于 0");
             }
-            if (MILVUS.equals(provider) && dimension != DEFAULT_DIMENSION) {
+            if (MILVUS.equals(provider) && dimension != DEFAULT_DIMENSION
+                    && (item.modelVersion() == null || item.modelVersion().isBlank())) {
                 throw new IllegalArgumentException("Milvus 维度必须与当前 Embedding 模型一致: " + DEFAULT_DIMENSION);
             }
             ProviderView fallback = providers.get(provider);

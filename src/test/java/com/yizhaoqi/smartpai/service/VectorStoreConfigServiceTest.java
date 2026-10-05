@@ -163,4 +163,22 @@ class VectorStoreConfigServiceTest {
         verify(repository, org.mockito.Mockito.atLeastOnce()).save(saved.capture());
         assertEquals("target:model:2048", saved.getAllValues().get(saved.getAllValues().size() - 1).getModelVersion());
     }
+
+    @Test
+    void allowsExplicitTargetModelDimensionForReembedding() {
+        VectorStoreConfigRepository repository = mock(VectorStoreConfigRepository.class);
+        SecretCryptoService crypto = mock(SecretCryptoService.class);
+        when(repository.findAll()).thenReturn(List.of());
+        when(repository.findByProviderCode(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.empty());
+        when(repository.save(org.mockito.ArgumentMatchers.any(VectorStoreConfig.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        VectorStoreConfigService service = new VectorStoreConfigService(repository, crypto);
+
+        service.updateSettings(new VectorStoreConfigService.UpdateVectorStoreRequest(List.of(
+                new VectorStoreConfigService.ProviderUpsertRequest("milvus", "http://localhost:19530", "default",
+                        "knowledge_base", 3, "COSINE", null, true, "zhipu:embedding-3:3"))), "admin");
+
+        assertEquals(3, service.getSettings().providers().get("milvus").dimension());
+        assertEquals("zhipu:embedding-3:3", service.getSettings().providers().get("milvus").modelVersion());
+    }
 }
