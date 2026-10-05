@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -101,5 +102,26 @@ class VectorStoreSyncTaskServiceTest {
 
         org.junit.jupiter.api.Assertions.assertTrue(task.getLastError().contains("first outage"));
         org.junit.jupiter.api.Assertions.assertTrue(task.getLastError().contains("second outage"));
+    }
+
+    @Test
+    void deleteCancelsPendingUpsertForTheSameFileAndTarget() {
+        VectorStoreSyncTaskRepository repository = mock(VectorStoreSyncTaskRepository.class);
+        VectorStoreSyncTaskService service = new VectorStoreSyncTaskService(repository,
+                mock(VectorStoreRouter.class), new ObjectMapper());
+        VectorStoreSyncTask pendingUpsert = service.newUpsertTask("file-md5", List.of(record()), "es", "milvus",
+                new IllegalStateException("temporary"));
+        pendingUpsert.setStatus(VectorStoreSyncTask.Status.PENDING);
+        pendingUpsert.setNextRetryAt(LocalDateTime.now().plusMinutes(5));
+        when(repository.findByFileMd5AndTargetProviderAndOperationTypeAndStatusIn(
+                "file-md5", "milvus", VectorStoreSyncTask.OperationType.UPSERT,
+                Set.of(VectorStoreSyncTask.Status.PENDING, VectorStoreSyncTask.Status.RUNNING)))
+                .thenReturn(List.of(pendingUpsert));
+        doAnswer(invocation -> invocation.getArgument(0)).when(repository).save(any(VectorStoreSyncTask.class));
+
+        service.enqueueDelete("file-md5", null, "es", "milvus", new IllegalStateException("delete outage"));
+
+        assertEquals(VectorStoreSyncTask.Status.FAILED, pendingUpsert.getStatus());
+        assertEquals(null, pendingUpsert.getNextRetryAt());
     }
 }
