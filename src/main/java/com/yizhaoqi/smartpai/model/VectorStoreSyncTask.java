@@ -79,6 +79,6 @@ public class VectorStoreSyncTask {
     }
 
     public enum Status {
-        PENDING, RUNNING, SUCCEEDED, FAILED
+        PENDING, RUNNING, SUCCEEDED, FAILED, CANCELLED
     }
 }

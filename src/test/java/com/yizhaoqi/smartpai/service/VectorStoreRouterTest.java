@@ -40,4 +40,21 @@ class VectorStoreRouterTest {
 
         assertEquals(List.of(), result);
     }
+
+    @Test
+    void fallsBackToEsWhenConfiguredMilvusAdapterIsUnavailable() {
+        VectorStoreConfigService config = mock(VectorStoreConfigService.class);
+        VectorStore es = mock(VectorStore.class);
+        VectorSearchResult result = new VectorSearchResult("id", "file", 0, "text", 0.9d,
+                "user", null, true, null, null, "SEMANTIC");
+        VectorSearchQuery query = new VectorSearchQuery(List.of(1f), "q", 3, "u", List.of(), true,
+                VectorSearchQuery.SearchMode.SEMANTIC);
+        org.mockito.Mockito.when(config.getSettings()).thenReturn(VectorStoreConfigService.SettingsView.defaults()
+                .withRuntime(new VectorStoreConfigService.RuntimeState("milvus", "es", false, null, "SUCCEEDED")));
+        org.mockito.Mockito.when(es.search(query)).thenReturn(List.of(result));
+        VectorStoreRouter router = new VectorStoreRouter(config, Map.of("es", es));
+
+        assertEquals(List.of(result), router.search(query));
+        verify(es).search(query);
+    }
 }

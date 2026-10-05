@@ -2,8 +2,10 @@ package com.yizhaoqi.smartpai.vector;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
+import co.elastic.clients.elasticsearch.core.ClosePointInTimeRequest;
 import co.elastic.clients.elasticsearch.core.CountResponse;
 import co.elastic.clients.elasticsearch.core.DeleteByQueryRequest;
+import co.elastic.clients.elasticsearch.core.OpenPointInTimeResponse;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.indices.IndicesStatsResponse;
@@ -175,16 +177,26 @@ public class ElasticsearchVectorStore implements VectorStore {
 
     /** Streams the current ES payload for an administrative migration. */
     public List<VectorRecord> exportAll() {
+        String pitId = null;
         try {
+            OpenPointInTimeResponse opened = client.openPointInTime(request -> request
+                    .index(INDEX_NAME)
+                    .keepAlive(keepAlive -> keepAlive.time("5m")));
+            pitId = opened.id();
+            if (pitId == null || pitId.isBlank()) {
+                throw new IllegalStateException("Elasticsearch vector export PIT is missing an id");
+            }
             List<VectorRecord> records = new ArrayList<>();
             List<FieldValue> searchAfter = null;
             final int pageSize = 1_000;
             while (true) {
                 List<FieldValue> cursor = searchAfter;
+                String currentPitId = pitId;
                 SearchRequest request = SearchRequest.of(builder -> {
-                    builder.index(INDEX_NAME)
+                    builder.pit(pit -> pit.id(currentPitId).keepAlive(keepAlive -> keepAlive.time("5m")))
                             .query(query -> query.matchAll(matchAll -> matchAll))
-                            .sort(sort -> sort.field(field -> field.field("_id").order(SortOrder.Asc)))
+                            // _shard_doc is Elasticsearch's unique, efficient PIT cursor.
+                            .sort(sort -> sort.field(field -> field.field("_shard_doc").order(SortOrder.Asc)))
                             .size(pageSize);
                     if (cursor != null && !cursor.isEmpty()) {
                         builder.searchAfter(cursor);
@@ -201,15 +213,29 @@ public class ElasticsearchVectorStore implements VectorStore {
                         .map(ElasticsearchVectorStore::toVectorRecord)
                         .forEach(records::add);
                 List<FieldValue> next = hits.get(hits.size() - 1).sort();
-                if (hits.size() < pageSize || next == null || next.isEmpty()
-                        || Objects.equals(next, searchAfter)) {
+                if (hits.size() < pageSize) {
                     break;
+                }
+                if (next == null || next.isEmpty()) {
+                    throw new IllegalStateException("Elasticsearch vector export page is missing a search-after cursor");
+                }
+                if (Objects.equals(next, searchAfter)) {
+                    throw new IllegalStateException("Elasticsearch vector export search-after cursor did not advance");
                 }
                 searchAfter = next;
             }
             return records;
         } catch (Exception exception) {
             throw new IllegalStateException("Elasticsearch vector export failed", exception);
+        } finally {
+            if (pitId != null && !pitId.isBlank()) {
+                try {
+                    String finalPitId = pitId;
+                    client.closePointInTime(ClosePointInTimeRequest.of(request -> request.id(finalPitId)));
+                } catch (Exception closeFailure) {
+                    logger.warn("Elasticsearch vector export PIT close failed", closeFailure);
+                }
+            }
         }
     }
 

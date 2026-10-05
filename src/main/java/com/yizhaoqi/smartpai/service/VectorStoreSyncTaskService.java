@@ -7,6 +7,7 @@ import com.yizhaoqi.smartpai.model.VectorStoreSyncTask;
 import com.yizhaoqi.smartpai.repository.VectorStoreSyncTaskRepository;
 import com.yizhaoqi.smartpai.vector.VectorRecord;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /** Owns durable, idempotent retries for secondary vector-store writes. */
@@ -53,25 +55,36 @@ public class VectorStoreSyncTaskService {
     }
 
     @Transactional
-    public VectorStoreSyncTask enqueueUpsert(String fileMd5, List<VectorRecord> records,
-                                             String sourceProvider, String targetProvider,
-                                             Throwable failure) {
+    public synchronized VectorStoreSyncTask enqueueUpsert(String fileMd5, List<VectorRecord> records,
+                                                          String sourceProvider, String targetProvider,
+                                                          Throwable failure) {
         List<VectorRecord> safeRecords = records == null ? List.of() : List.copyOf(records);
+        List<VectorRecord> eligibleRecords = recordsAfterDelete(fileMd5, targetProvider, safeRecords);
         String key = idempotencyKey(VectorStoreSyncTask.OperationType.UPSERT, targetProvider,
-                safeRecords.stream().map(VectorRecord::id).sorted().toList());
-        return enqueue(key, fileMd5, null, safeRecords, sourceProvider, targetProvider,
+                eligibleRecords.stream().map(VectorRecord::id).sorted().toList());
+        if (eligibleRecords.isEmpty() && !safeRecords.isEmpty()) {
+            VectorStoreSyncTask suppressed = buildTask(key, fileMd5, null, List.of(), sourceProvider,
+                    targetProvider, VectorStoreSyncTask.OperationType.UPSERT,
+                    new IllegalStateException("suppressed by a newer delete operation"));
+            suppressed.setStatus(VectorStoreSyncTask.Status.CANCELLED);
+            suppressed.setNextRetryAt(null);
+            return suppressed;
+        }
+        return enqueue(key, fileMd5, null, eligibleRecords, sourceProvider, targetProvider,
                 VectorStoreSyncTask.OperationType.UPSERT, failure);
     }
 
-    @Transactional
-    public VectorStoreSyncTask enqueueDelete(String fileMd5, String userId,
-                                             String sourceProvider, String targetProvider,
-                                             Throwable failure) {
-        cancelPendingUpserts(fileMd5, targetProvider);
+    public synchronized VectorStoreSyncTask enqueueDelete(String fileMd5, String userId,
+                                                          String sourceProvider, String targetProvider,
+                                                          Throwable failure) {
         String key = idempotencyKey(VectorStoreSyncTask.OperationType.DELETE, targetProvider,
                 List.of(fileMd5, userId == null ? "" : userId));
-        return enqueue(key, fileMd5, userId, List.of(), sourceProvider, targetProvider,
+        VectorStoreSyncTask task = enqueue(key, fileMd5, userId, List.of(), sourceProvider, targetProvider,
                 VectorStoreSyncTask.OperationType.DELETE, failure);
+        // Persist the delete tombstone before cancelling stale UPSERT rows. This
+        // lets another application instance observe the ordering through the DB.
+        cancelPendingUpserts(fileMd5, userId, targetProvider);
+        return task;
     }
 
     /** Testable constructor helper and the single idempotency boundary for persisted tasks. */
@@ -86,7 +99,7 @@ public class VectorStoreSyncTaskService {
 
     @Transactional
     @Scheduled(fixedDelayString = "${vector-store.sync.retry-delay-ms:30000}")
-    public void retryDueTasks() {
+    public synchronized void retryDueTasks() {
         for (VectorStoreSyncTask task : repository.findDueTasks(LocalDateTime.now())) {
             retry(task);
         }
@@ -102,28 +115,63 @@ public class VectorStoreSyncTaskService {
                                        Throwable failure) {
         VectorStoreSyncTask memoryTask = inFlight.get(key);
         if (memoryTask != null) {
-            if (operation == VectorStoreSyncTask.OperationType.UPSERT) {
-                refreshPayload(memoryTask, fileMd5, userId, records);
+            if (operation == VectorStoreSyncTask.OperationType.UPSERT
+                    && memoryTask.getStatus() == VectorStoreSyncTask.Status.CANCELLED) {
+                return memoryTask;
             }
-            updateFailure(memoryTask, failure);
-            return memoryTask;
+            if (isTerminal(memoryTask)) {
+                inFlight.remove(key, memoryTask);
+                key = nextGenerationKey(key);
+            } else {
+                if (operation == VectorStoreSyncTask.OperationType.UPSERT) {
+                    refreshPayload(memoryTask, fileMd5, userId, records);
+                }
+                updateFailure(memoryTask, failure);
+                return memoryTask;
+            }
         }
         VectorStoreSyncTask existing = repository.findByIdempotencyKey(key).orElse(null);
         if (existing != null) {
-            inFlight.putIfAbsent(key, existing);
-            if (operation == VectorStoreSyncTask.OperationType.UPSERT) {
-                refreshPayload(existing, fileMd5, userId, records);
+            if (operation == VectorStoreSyncTask.OperationType.UPSERT
+                    && existing.getStatus() == VectorStoreSyncTask.Status.CANCELLED) {
+                return existing;
             }
-            updateFailure(existing, failure);
-            return existing;
+            if (isTerminal(existing)) {
+                key = nextGenerationKey(key);
+            } else {
+                inFlight.putIfAbsent(key, existing);
+                if (operation == VectorStoreSyncTask.OperationType.UPSERT) {
+                    refreshPayload(existing, fileMd5, userId, records);
+                }
+                updateFailure(existing, failure);
+                return existing;
+            }
         }
         VectorStoreSyncTask task = buildTask(key, fileMd5, userId, records, sourceProvider,
                 targetProvider, operation, failure);
         metrics.recordSyncEnqueued(targetProvider);
         inFlight.putIfAbsent(key, task);
-        VectorStoreSyncTask stored = repository.save(task);
+        VectorStoreSyncTask stored = saveWithCollisionRecovery(task);
         inFlight.put(key, stored);
         return stored;
+    }
+
+    private VectorStoreSyncTask saveWithCollisionRecovery(VectorStoreSyncTask task) {
+        try {
+            return repository.save(task);
+        } catch (DataIntegrityViolationException conflict) {
+            return repository.findByIdempotencyKey(task.getIdempotencyKey())
+                    .orElseThrow(() -> conflict);
+        }
+    }
+
+    private boolean isTerminal(VectorStoreSyncTask task) {
+        return task.getStatus() == VectorStoreSyncTask.Status.SUCCEEDED
+                || task.getStatus() == VectorStoreSyncTask.Status.FAILED;
+    }
+
+    private String nextGenerationKey(String key) {
+        return key + ":generation:" + UUID.randomUUID();
     }
 
     private VectorStoreSyncTask buildTask(String key, String fileMd5, String userId,
@@ -151,10 +199,26 @@ public class VectorStoreSyncTaskService {
         if (task.getStatus() != VectorStoreSyncTask.Status.PENDING) {
             return;
         }
+        List<VectorRecord> records = task.getOperationType() == VectorStoreSyncTask.OperationType.UPSERT
+                ? readRecords(task.getRecordsJson()) : List.of();
+        Long deleteWatermark = null;
+        if (task.getOperationType() == VectorStoreSyncTask.OperationType.UPSERT) {
+            List<VectorStoreSyncTask> deletes = latestDeletes(task.getFileMd5(), task.getTargetProvider());
+            deleteWatermark = deletes.isEmpty() || deletes.get(0).getId() == null ? null : deletes.get(0).getId();
+            if (task.getId() != null && deleteWatermark != null && deleteWatermark > task.getId()) {
+                records = records.stream().filter(record -> deletes.stream().noneMatch(delete ->
+                        delete.getId() > task.getId() && affectsRecord(delete, record))).toList();
+                if (records.isEmpty()) {
+                    cancelTask(task);
+                    return;
+                }
+            }
+        }
         task.setStatus(VectorStoreSyncTask.Status.RUNNING);
         try {
             if (task.getOperationType() == VectorStoreSyncTask.OperationType.UPSERT) {
-                router.upsertOnProvider(task.getTargetProvider(), readRecords(task.getRecordsJson()));
+                router.upsertOnProvider(task.getTargetProvider(), records);
+                reconcileDeletesAfterUpsert(task, records, deleteWatermark);
             } else {
                 router.deleteOnProvider(task.getTargetProvider(), task.getFileMd5(), task.getUserId());
             }
@@ -180,7 +244,7 @@ public class VectorStoreSyncTaskService {
         inFlight.remove(task.getIdempotencyKey(), task);
     }
 
-    private void cancelPendingUpserts(String fileMd5, String targetProvider) {
+    private void cancelPendingUpserts(String fileMd5, String userId, String targetProvider) {
         if (fileMd5 == null || fileMd5.isBlank() || targetProvider == null || targetProvider.isBlank()) {
             return;
         }
@@ -189,13 +253,84 @@ public class VectorStoreSyncTaskService {
                         VectorStoreSyncTask.OperationType.UPSERT,
                         Set.of(VectorStoreSyncTask.Status.PENDING, VectorStoreSyncTask.Status.RUNNING));
         for (VectorStoreSyncTask task : pending) {
-            task.setStatus(VectorStoreSyncTask.Status.FAILED);
-            task.setNextRetryAt(null);
-            task.setLastError(appendError(task.getLastError(),
-                    new IllegalStateException("cancelled by a newer delete operation")));
-            repository.save(task);
-            inFlight.remove(task.getIdempotencyKey(), task);
+            if (userId != null && !userId.isBlank()) {
+                List<VectorRecord> remaining = readRecords(task.getRecordsJson()).stream()
+                        .filter(record -> !userId.equals(record.userId()))
+                        .toList();
+                if (!remaining.isEmpty()) {
+                    cancelTask(task);
+                    String replacementKey = idempotencyKey(VectorStoreSyncTask.OperationType.UPSERT,
+                            task.getTargetProvider(), remaining.stream().map(VectorRecord::id).sorted().toList());
+                    VectorStoreSyncTask replacement = buildTask(replacementKey, task.getFileMd5(), null, remaining,
+                            task.getSourceProvider(), task.getTargetProvider(),
+                            VectorStoreSyncTask.OperationType.UPSERT,
+                            new IllegalStateException("recreated after user-scoped delete"));
+                    replacement.setRetryCount(task.getRetryCount());
+                    inFlight.put(replacementKey, replacement);
+                    saveWithCollisionRecovery(replacement);
+                    continue;
+                }
+            }
+            cancelTask(task);
         }
+    }
+
+    private void cancelTask(VectorStoreSyncTask task) {
+        task.setStatus(VectorStoreSyncTask.Status.CANCELLED);
+        task.setNextRetryAt(null);
+        task.setLastError(appendError(task.getLastError(),
+                new IllegalStateException("cancelled by a newer delete operation")));
+        repository.save(task);
+        inFlight.remove(task.getIdempotencyKey(), task);
+    }
+
+    private List<VectorRecord> recordsAfterDelete(String fileMd5, String targetProvider,
+                                                  List<VectorRecord> records) {
+        if (records.isEmpty() || fileMd5 == null || fileMd5.isBlank()
+                || targetProvider == null || targetProvider.isBlank()) {
+            return records;
+        }
+        List<VectorStoreSyncTask> deletes = repository.findActiveDeletes(fileMd5, normalize(targetProvider),
+                VectorStoreSyncTask.OperationType.DELETE,
+                Set.of(VectorStoreSyncTask.Status.PENDING, VectorStoreSyncTask.Status.RUNNING));
+        if (deletes == null || deletes.isEmpty()) {
+            return records;
+        }
+        return records.stream().filter(record -> deletes.stream().noneMatch(delete ->
+                delete.getUserId() == null || delete.getUserId().isBlank()
+                || delete.getUserId().equals(record.userId()))).toList();
+    }
+
+    private void reconcileDeletesAfterUpsert(VectorStoreSyncTask task, List<VectorRecord> records,
+                                             Long deleteWatermark) {
+        List<VectorStoreSyncTask> deletes = latestDeletes(task.getFileMd5(), task.getTargetProvider());
+        if (deletes == null || deletes.isEmpty()) {
+            return;
+        }
+        for (VectorStoreSyncTask delete : deletes) {
+            if (delete.getId() == null || (deleteWatermark != null && delete.getId() <= deleteWatermark)) {
+                continue;
+            }
+            if (delete.getUserId() == null || delete.getUserId().isBlank()) {
+                router.deleteOnProvider(task.getTargetProvider(), task.getFileMd5(), null);
+            } else if (records.stream().anyMatch(record -> delete.getUserId().equals(record.userId()))) {
+                router.deleteOnProvider(task.getTargetProvider(), task.getFileMd5(), delete.getUserId());
+            }
+        }
+    }
+
+    private List<VectorStoreSyncTask> latestDeletes(String fileMd5, String targetProvider) {
+        if (fileMd5 == null || fileMd5.isBlank() || targetProvider == null || targetProvider.isBlank()) {
+            return List.of();
+        }
+        List<VectorStoreSyncTask> deletes = repository.findLatestDeletes(fileMd5, normalize(targetProvider),
+                VectorStoreSyncTask.OperationType.DELETE);
+        return deletes == null ? List.of() : deletes;
+    }
+
+    private boolean affectsRecord(VectorStoreSyncTask delete, VectorRecord record) {
+        return delete.getUserId() == null || delete.getUserId().isBlank()
+                || delete.getUserId().equals(record.userId());
     }
 
     private void refreshPayload(VectorStoreSyncTask task, String fileMd5, String userId,

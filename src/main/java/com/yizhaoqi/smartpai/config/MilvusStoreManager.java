@@ -3,6 +3,7 @@ package com.yizhaoqi.smartpai.config;
 import com.yizhaoqi.smartpai.client.EmbeddingClient;
 import com.yizhaoqi.smartpai.vector.MilvusOperations;
 import com.yizhaoqi.smartpai.vector.MilvusVectorStore;
+import com.yizhaoqi.smartpai.vector.VectorStoreHealth;
 import io.milvus.v2.client.ConnectConfig;
 import io.milvus.v2.client.MilvusClientV2;
 import jakarta.annotation.PostConstruct;
@@ -101,6 +102,10 @@ public class MilvusStoreManager {
         MilvusOperations nextOperations = new MilvusConfig.SdkMilvusOperations(nextClient, settings.metricType());
         MilvusVectorStore nextStore = new MilvusVectorStore(nextOperations, settings.dimension(),
                 settings.metricType(), modelVersion);
+        if (nextStore.health().status() != VectorStoreHealth.Status.HEALTHY) {
+            closeQuietly(nextClient);
+            throw new IllegalStateException("Milvus connection health check failed");
+        }
         MilvusClientV2 previousClient = client;
         client = nextClient;
         store = nextStore;
@@ -122,6 +127,23 @@ public class MilvusStoreManager {
 
     public boolean isAvailable() {
         return store != null;
+    }
+
+    /**
+     * Returns whether the current adapter can reach Milvus. A constructed SDK
+     * client is not sufficient because the SDK may defer socket establishment
+     * until the first operation.
+     */
+    public boolean isReady() {
+        MilvusVectorStore current = store;
+        if (current == null) {
+            return false;
+        }
+        try {
+            return current.health().status() == VectorStoreHealth.Status.HEALTHY;
+        } catch (RuntimeException failure) {
+            return false;
+        }
     }
 
     public synchronized void setListener(Consumer<MilvusVectorStore> listener) {

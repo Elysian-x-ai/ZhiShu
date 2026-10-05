@@ -3,11 +3,15 @@ package com.yizhaoqi.smartpai.vector;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
 import co.elastic.clients.elasticsearch.core.CountResponse;
+import co.elastic.clients.elasticsearch.core.OpenPointInTimeResponse;
+import co.elastic.clients.elasticsearch.core.SearchRequest;
+import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch._types.ShardStatistics;
 import com.yizhaoqi.smartpai.entity.EsDocument;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -80,5 +84,30 @@ class ElasticsearchVectorStoreTest {
         VectorSearchQuery query = new VectorSearchQuery(List.of(0.1f, 0.2f), "keyword", 3,
                 "user", List.of(), true, VectorSearchQuery.SearchMode.SEMANTIC);
         assertThrows(IllegalStateException.class, () -> store.search(query));
+    }
+
+    @Test
+    void exportAllUsesPitAndShardDocForStablePagination() throws Exception {
+        ElasticsearchClient client = mock(ElasticsearchClient.class);
+        when(client.openPointInTime(any(co.elastic.clients.elasticsearch.core.OpenPointInTimeRequest.class)))
+                .thenReturn(OpenPointInTimeResponse.of(builder -> builder.id("pit-1")));
+        AtomicReference<SearchRequest> captured = new AtomicReference<>();
+        when(client.search(any(SearchRequest.class),
+                org.mockito.ArgumentMatchers.eq(EsDocument.class))).thenAnswer(invocation -> {
+            captured.set(invocation.getArgument(0));
+            return SearchResponse.of(builder -> builder
+                    .took(0L)
+                    .timedOut(false)
+                    .shards(shards -> shards.total(1).successful(1).skipped(0).failed(0))
+                    .hits(hits -> hits.hits(List.of())));
+        });
+        ElasticsearchVectorStore store = new ElasticsearchVectorStore(client);
+
+        assertEquals(List.of(), store.exportAll());
+
+        assertEquals("pit-1", captured.get().pit().id());
+        assertEquals("_shard_doc", captured.get().sort().get(0).field().field());
+        org.mockito.Mockito.verify(client).closePointInTime(
+                any(co.elastic.clients.elasticsearch.core.ClosePointInTimeRequest.class));
     }
 }

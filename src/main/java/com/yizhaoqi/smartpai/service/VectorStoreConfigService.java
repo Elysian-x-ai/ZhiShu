@@ -7,6 +7,8 @@ import com.yizhaoqi.smartpai.utils.SecretCryptoService;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -15,6 +17,7 @@ import java.util.Map;
 
 @Service
 public class VectorStoreConfigService {
+    private static final Logger logger = LoggerFactory.getLogger(VectorStoreConfigService.class);
     public static final String ES = "es";
     public static final String MILVUS = "milvus";
     private static final int DEFAULT_DIMENSION = 2048;
@@ -128,6 +131,8 @@ public class VectorStoreConfigService {
         String write = normalizeProvider(request.writeProvider());
         validateEnabled(read);
         validateEnabled(write);
+        validateReady(read);
+        validateReady(write);
         if (!ES.equals(read) && !"SUCCEEDED".equalsIgnoreCase(currentSettings.runtime().migrationStatus())) {
             throw new IllegalArgumentException("切换到专业向量库前必须完成迁移");
         }
@@ -206,14 +211,36 @@ public class VectorStoreConfigService {
         }
         if (!view.enabled()) {
             manager.disable();
+            setMilvusActive(false);
             return;
         }
         String token = persisted
                 .map(VectorStoreConfig::getCredentialCiphertext)
                 .map(secretCryptoService::decrypt)
                 .orElse("");
-        manager.refresh(new MilvusStoreManager.ConnectionSettings(true, view.endpoint(), token,
-                view.databaseName(), view.dimension(), view.metricType(), null));
+        boolean hadAdapter = manager.isAvailable();
+        try {
+            manager.refresh(new MilvusStoreManager.ConnectionSettings(true, view.endpoint(), token,
+                    view.databaseName(), view.dimension(), view.metricType(), null));
+            // MilvusStoreManager validates the new client before swapping it in;
+            // avoid a second health probe here that could discard a valid adapter
+            // during a transient network blip.
+            setMilvusActive(true);
+        } catch (RuntimeException failure) {
+            // Configuration is durable and can be retried later, while an
+            // unavailable optional backend must not break the ES-only path.
+            logger.warn("Milvus adapter refresh failed; keeping configuration disabled at runtime: {}",
+                    failure.getMessage());
+            if (!hadAdapter) {
+                try {
+                    manager.disable();
+                } catch (RuntimeException disableFailure) {
+                    logger.warn("Milvus adapter disable after refresh failure also failed: {}",
+                            disableFailure.getMessage());
+                }
+            }
+            setMilvusActive(false);
+        }
     }
 
     private void validateEnabled(String provider) {
@@ -221,6 +248,32 @@ public class VectorStoreConfigService {
         if (view == null || !view.enabled()) {
             throw new IllegalArgumentException("向量库未启用: " + provider);
         }
+    }
+
+    private void validateReady(String provider) {
+        if (!MILVUS.equals(provider)) {
+            return;
+        }
+        ProviderView view = currentSettings.providers().get(MILVUS);
+        if (view == null || !view.active()) {
+            throw new IllegalArgumentException("向量库 adapter 尚未就绪: " + provider);
+        }
+        MilvusStoreManager manager = milvusManagerProvider == null ? null : milvusManagerProvider.getIfAvailable();
+        if (manager == null || !manager.isReady()) {
+            throw new IllegalArgumentException("向量库 adapter 尚未就绪: " + provider);
+        }
+    }
+
+    private void setMilvusActive(boolean active) {
+        ProviderView current = currentSettings.providers().get(MILVUS);
+        if (current == null || current.active() == active) {
+            return;
+        }
+        Map<String, ProviderView> providers = new LinkedHashMap<>(currentSettings.providers());
+        providers.put(MILVUS, new ProviderView(current.provider(), current.displayName(), current.endpoint(),
+                current.databaseName(), current.collectionName(), current.dimension(), current.metricType(),
+                current.enabled(), active, current.credentialMasked()));
+        currentSettings = new SettingsView(Map.copyOf(providers), currentSettings.runtime());
     }
 
     private String normalizeProvider(String provider) {

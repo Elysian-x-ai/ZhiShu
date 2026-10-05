@@ -3,14 +3,19 @@ package com.yizhaoqi.smartpai.service;
 import com.yizhaoqi.smartpai.model.VectorStoreConfig;
 import com.yizhaoqi.smartpai.repository.VectorStoreConfigRepository;
 import com.yizhaoqi.smartpai.utils.SecretCryptoService;
+import com.yizhaoqi.smartpai.config.MilvusStoreManager;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 class VectorStoreConfigServiceTest {
     @Test
@@ -60,5 +65,59 @@ class VectorStoreConfigServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.updateRuntime(
                 new VectorStoreConfigService.RuntimeUpdateRequest("es", "es", false, "milvus", "SUCCEEDED"),
                 "admin"));
+    }
+
+    @Test
+    void milvusRefreshFailureKeepsConfigurationButBlocksRuntimeCutover() {
+        VectorStoreConfigRepository repository = mock(VectorStoreConfigRepository.class);
+        SecretCryptoService crypto = mock(SecretCryptoService.class);
+        MilvusStoreManager manager = mock(MilvusStoreManager.class);
+        ObjectProvider<MilvusStoreManager> provider = mock(ObjectProvider.class);
+        when(repository.findByProviderCode(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.empty());
+        when(repository.save(org.mockito.ArgumentMatchers.any(VectorStoreConfig.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(provider.getIfAvailable()).thenReturn(manager);
+        doThrow(new IllegalStateException("milvus unavailable"))
+                .when(manager).refresh(org.mockito.ArgumentMatchers.any(MilvusStoreManager.ConnectionSettings.class));
+
+        VectorStoreConfigService service = new VectorStoreConfigService(repository, crypto, provider);
+        VectorStoreConfigService.ProviderUpsertRequest milvus = new VectorStoreConfigService.ProviderUpsertRequest(
+                "milvus", "http://localhost:19530", "default", "knowledge_base", 2048, "COSINE", null, true
+        );
+
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> service.updateSettings(
+                new VectorStoreConfigService.UpdateVectorStoreRequest(List.of(milvus)), "admin"));
+        org.junit.jupiter.api.Assertions.assertTrue(service.getSettings().providers().get("milvus").enabled());
+        org.junit.jupiter.api.Assertions.assertFalse(service.getSettings().providers().get("milvus").active());
+        verify(manager).disable();
+
+        service.markMigrationSucceeded("admin");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> service.updateRuntime(
+                new VectorStoreConfigService.RuntimeUpdateRequest("milvus", "milvus", false, null, null),
+                "admin"));
+    }
+
+    @Test
+    void failedMilvusRefreshDoesNotDisableAnExistingAdapter() {
+        VectorStoreConfigRepository repository = mock(VectorStoreConfigRepository.class);
+        SecretCryptoService crypto = mock(SecretCryptoService.class);
+        MilvusStoreManager manager = mock(MilvusStoreManager.class);
+        ObjectProvider<MilvusStoreManager> provider = mock(ObjectProvider.class);
+        when(repository.findByProviderCode(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.empty());
+        when(repository.save(org.mockito.ArgumentMatchers.any(VectorStoreConfig.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(provider.getIfAvailable()).thenReturn(manager);
+        when(manager.isAvailable()).thenReturn(true);
+        doThrow(new IllegalStateException("new endpoint unavailable"))
+                .when(manager).refresh(org.mockito.ArgumentMatchers.any(MilvusStoreManager.ConnectionSettings.class));
+
+        VectorStoreConfigService service = new VectorStoreConfigService(repository, crypto, provider);
+        VectorStoreConfigService.ProviderUpsertRequest milvus = new VectorStoreConfigService.ProviderUpsertRequest(
+                "milvus", "http://new-host:19530", "default", "knowledge_base", 2048, "COSINE", null, true
+        );
+        service.updateSettings(new VectorStoreConfigService.UpdateVectorStoreRequest(List.of(milvus)), "admin");
+
+        org.mockito.Mockito.verify(manager, org.mockito.Mockito.never()).disable();
+        org.junit.jupiter.api.Assertions.assertFalse(service.getSettings().providers().get("milvus").active());
     }
 }

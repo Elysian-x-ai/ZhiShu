@@ -144,7 +144,12 @@ public class VectorStoreRouter implements VectorStore {
     public List<VectorSearchResult> searchOnProvider(String provider, VectorSearchQuery query) {
         VectorStore readStore = requiredStoreOrNull(provider);
         if (readStore == null) {
-            return List.of();
+            VectorStore fallback = requiredStoreOrNull(VectorStoreConfigService.ES);
+            if (fallback == null || VectorStoreConfigService.ES.equalsIgnoreCase(provider)) {
+                return List.of();
+            }
+            metrics.recordFallback(provider, VectorStoreConfigService.ES);
+            return fallback.search(query);
         }
         long started = System.nanoTime();
         try {
@@ -269,6 +274,13 @@ public class VectorStoreRouter implements VectorStore {
                 result.put(provider, store.health());
             } catch (RuntimeException failure) {
                 result.put(provider, VectorStoreHealth.unavailable("health check failed: " + failure.getMessage()));
+            }
+        });
+        configService.getSettings().providers().forEach((provider, configured) -> {
+            if (!configured.enabled() || !configured.active()) {
+                result.put(provider, VectorStoreHealth.unavailable("vector store adapter is unavailable"));
+            } else if (!result.containsKey(provider)) {
+                result.put(provider, VectorStoreHealth.unavailable("vector store adapter is missing"));
             }
         });
         return Map.copyOf(result);
