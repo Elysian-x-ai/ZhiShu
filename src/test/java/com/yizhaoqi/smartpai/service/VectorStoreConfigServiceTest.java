@@ -120,4 +120,27 @@ class VectorStoreConfigServiceTest {
         org.mockito.Mockito.verify(manager, org.mockito.Mockito.never()).disable();
         org.junit.jupiter.api.Assertions.assertFalse(service.getSettings().providers().get("milvus").active());
     }
+
+    @Test
+    void allowsEsReadWriteWithMilvusShadowForDualWriteStage() {
+        VectorStoreConfigRepository repository = mock(VectorStoreConfigRepository.class);
+        SecretCryptoService crypto = mock(SecretCryptoService.class);
+        MilvusStoreManager manager = mock(MilvusStoreManager.class);
+        ObjectProvider<MilvusStoreManager> provider = mock(ObjectProvider.class);
+        when(repository.findByProviderCode(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.empty());
+        when(repository.save(org.mockito.ArgumentMatchers.any(VectorStoreConfig.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(provider.getIfAvailable()).thenReturn(manager);
+        when(manager.isReady()).thenReturn(true);
+        VectorStoreConfigService service = new VectorStoreConfigService(repository, crypto, provider);
+        service.updateSettings(new VectorStoreConfigService.UpdateVectorStoreRequest(List.of(
+                new VectorStoreConfigService.ProviderUpsertRequest("milvus", "http://localhost:19530", "default",
+                        "knowledge_base", 2048, "COSINE", null, true))), "admin");
+
+        VectorStoreConfigService.SettingsView settings = service.updateRuntime(
+                new VectorStoreConfigService.RuntimeUpdateRequest("es", "es", true, "milvus", null), "admin");
+
+        assertEquals("milvus", settings.runtime().shadowProvider());
+        assertEquals("es", settings.runtime().readProvider());
+    }
 }

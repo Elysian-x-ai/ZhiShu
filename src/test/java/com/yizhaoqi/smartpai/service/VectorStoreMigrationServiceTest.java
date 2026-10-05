@@ -28,7 +28,7 @@ class VectorStoreMigrationServiceTest {
         VectorStoreConfigService.SettingsView defaults = VectorStoreConfigService.SettingsView.defaults();
         VectorStoreConfigService.ProviderView milvus = defaults.providers().get("milvus");
         milvus = new VectorStoreConfigService.ProviderView(milvus.provider(), milvus.displayName(), milvus.endpoint(),
-                milvus.databaseName(), milvus.collectionName(), milvus.dimension(), milvus.metricType(), true,
+                milvus.databaseName(), milvus.collectionName(), 2, milvus.metricType(), true,
                 false, milvus.credentialMasked());
         when(config.getSettings()).thenReturn(new VectorStoreConfigService.SettingsView(
                 Map.of("es", defaults.providers().get("es"), "milvus", milvus),
@@ -96,12 +96,32 @@ class VectorStoreMigrationServiceTest {
         verify(config, org.mockito.Mockito.never()).markMigrationSucceeded("admin");
     }
 
+    @Test
+    void rejectsDimensionMismatchBeforeWritingTarget() {
+        VectorStoreMigrationRepository repository = mock(VectorStoreMigrationRepository.class);
+        ElasticsearchVectorStore source = mock(ElasticsearchVectorStore.class);
+        VectorStoreRouter router = mock(VectorStoreRouter.class);
+        VectorStoreConfigService config = enabledMilvusConfig(2048);
+        when(source.exportAll()).thenReturn(List.of(record(1)));
+        doAnswer(invocation -> invocation.getArgument(0)).when(repository).save(any(VectorStoreMigration.class));
+        VectorStoreMigrationService service = new VectorStoreMigrationService(repository, source, router, config);
+
+        VectorStoreMigration failed = service.start("milvus", "admin");
+
+        assertEquals(VectorStoreMigration.Status.FAILED, failed.getStatus());
+        verify(router, org.mockito.Mockito.never()).upsertOnProvider(org.mockito.Mockito.anyString(), any());
+    }
+
     private static VectorStoreConfigService enabledMilvusConfig() {
+        return enabledMilvusConfig(2);
+    }
+
+    private static VectorStoreConfigService enabledMilvusConfig(int dimension) {
         VectorStoreConfigService config = mock(VectorStoreConfigService.class);
         VectorStoreConfigService.SettingsView defaults = VectorStoreConfigService.SettingsView.defaults();
         VectorStoreConfigService.ProviderView milvus = defaults.providers().get("milvus");
         milvus = new VectorStoreConfigService.ProviderView(milvus.provider(), milvus.displayName(), milvus.endpoint(),
-                milvus.databaseName(), milvus.collectionName(), milvus.dimension(), milvus.metricType(), true,
+                milvus.databaseName(), milvus.collectionName(), dimension, milvus.metricType(), true,
                 false, milvus.credentialMasked());
         when(config.getSettings()).thenReturn(new VectorStoreConfigService.SettingsView(
                 Map.of("es", defaults.providers().get("es"), "milvus", milvus),

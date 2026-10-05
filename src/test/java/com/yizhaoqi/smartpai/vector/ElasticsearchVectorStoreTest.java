@@ -110,4 +110,24 @@ class ElasticsearchVectorStoreTest {
         org.mockito.Mockito.verify(client).closePointInTime(
                 any(co.elastic.clients.elasticsearch.core.ClosePointInTimeRequest.class));
     }
+
+    @Test
+    void exportAllRebuildsStableIdInsteadOfKeepingLegacyRandomEsId() throws Exception {
+        ElasticsearchClient client = mock(ElasticsearchClient.class);
+        when(client.openPointInTime(any(co.elastic.clients.elasticsearch.core.OpenPointInTimeRequest.class)))
+                .thenReturn(OpenPointInTimeResponse.of(builder -> builder.id("pit-1")));
+        EsDocument document = new EsDocument("legacy-random-id", "file", 3, "text", 2,
+                "anchor", new float[]{0.1f, 0.2f}, "model-v2", "user", "org", true);
+        when(client.search(any(SearchRequest.class), org.mockito.ArgumentMatchers.eq(EsDocument.class)))
+                .thenReturn(SearchResponse.of(builder -> builder
+                        .took(0L).timedOut(false)
+                        .shards(shards -> shards.total(1).successful(1).skipped(0).failed(0))
+                        .hits(hits -> hits.hits(List.of(
+                                co.elastic.clients.elasticsearch.core.search.Hit.of(hit -> hit
+                                        .index("knowledge_base").id("legacy-random-id").source(document)))))));
+
+        List<VectorRecord> exported = new ElasticsearchVectorStore(client).exportAll();
+
+        assertEquals("file:3:model-v2", exported.get(0).id());
+    }
 }

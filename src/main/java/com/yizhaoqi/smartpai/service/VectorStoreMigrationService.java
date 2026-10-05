@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Migrates an existing ES vector payload into a configured target adapter. */
@@ -59,6 +60,7 @@ public class VectorStoreMigrationService {
         migration = repository.save(migration);
         try {
             List<VectorRecord> records = elasticsearchVectorStore.exportAll();
+            validateSourceCompatibility(targetView, records);
             migration.setTotalCount(records.size());
             migration.setCheckpoint(0);
             metrics.recordMigrationStarted(migration.getSourceProvider(), migration.getTargetProvider(), records.size());
@@ -121,6 +123,7 @@ public class VectorStoreMigrationService {
         repository.save(migration);
         try {
             List<VectorRecord> records = elasticsearchVectorStore.exportAll();
+            validateSourceCompatibility(targetView, records);
             long checkpoint = Math.max(0L, migration.getCheckpoint());
             migration.setTotalCount(records.size());
             for (int offset = (int) Math.min(checkpoint, records.size()); offset < records.size(); offset += 256) {
@@ -165,6 +168,21 @@ public class VectorStoreMigrationService {
             if (router.countOnProvider(target, entry.getKey()) < entry.getValue()) {
                 throw new IllegalStateException("迁移校验失败：目标向量库记录数不足");
             }
+        }
+    }
+
+    private void validateSourceCompatibility(VectorStoreConfigService.ProviderView target,
+                                             List<VectorRecord> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        Set<Integer> dimensions = records.stream().map(VectorRecord::dimension).collect(Collectors.toSet());
+        if (dimensions.size() != 1 || !dimensions.contains(target.dimension())) {
+            throw new IllegalStateException("迁移需要重新生成向量：目标维度与 ES 向量不一致");
+        }
+        Set<String> modelVersions = records.stream().map(VectorRecord::modelVersion).collect(Collectors.toSet());
+        if (modelVersions.size() != 1) {
+            throw new IllegalStateException("迁移需要重新生成向量：ES 中存在多个模型版本");
         }
     }
 }

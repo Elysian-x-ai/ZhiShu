@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -142,6 +143,7 @@ public class VectorStoreRouter implements VectorStore {
 
     /** Executes a query against a named registered provider for application-level fusion. */
     public List<VectorSearchResult> searchOnProvider(String provider, VectorSearchQuery query) {
+        VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();
         VectorStore readStore = requiredStoreOrNull(provider);
         if (readStore == null) {
             VectorStore fallback = requiredStoreOrNull(VectorStoreConfigService.ES);
@@ -154,8 +156,10 @@ public class VectorStoreRouter implements VectorStore {
         long started = System.nanoTime();
         try {
             List<VectorSearchResult> results = readStore.search(query);
+            results = results == null ? List.of() : results;
             recordOperation(provider, "search", started, true);
             metrics.recordResult(provider, query.mode().name(), results == null ? 0 : results.size());
+            dispatchShadowSearch(provider, query, results, runtime);
             // Milvus is semantic-only. Keyword candidates must come from ES so hybrid
             // search still works after the read provider is switched to Milvus.
             if (results.isEmpty() && VectorStoreConfigService.MILVUS.equalsIgnoreCase(provider)
@@ -340,6 +344,49 @@ public class VectorStoreRouter implements VectorStore {
     private void recordOperation(String provider, String operation, long started, boolean success) {
         metrics.recordOperation(provider, operation,
                 Duration.ofNanos(Math.max(0L, System.nanoTime() - started)), success);
+    }
+
+    private void dispatchShadowSearch(String provider, VectorSearchQuery query,
+                                      List<VectorSearchResult> primaryResults,
+                                      VectorStoreConfigService.RuntimeState runtime) {
+        if (runtime == null || !provider.equalsIgnoreCase(runtime.readProvider())
+                || runtime.shadowProvider() == null || runtime.shadowProvider().isBlank()
+                || provider.equalsIgnoreCase(runtime.shadowProvider())) {
+            return;
+        }
+        VectorStore shadow = requiredStoreOrNull(runtime.shadowProvider());
+        if (shadow == null) {
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            long started = System.nanoTime();
+            try {
+                List<VectorSearchResult> shadowResults = shadow.search(query);
+                recordOperation(runtime.shadowProvider(), "shadow-search", started, true);
+                metrics.recordResult(runtime.shadowProvider(), query.mode().name(),
+                        shadowResults == null ? 0 : shadowResults.size());
+                metrics.recordOverlap(provider, runtime.shadowProvider(), overlap(primaryResults, shadowResults));
+            } catch (RuntimeException failure) {
+                recordOperation(runtime.shadowProvider(), "shadow-search", started, false);
+                logger.warn("Vector-store shadow search failed: provider={}, errorType={}",
+                        runtime.shadowProvider(), failure.getClass().getSimpleName());
+            }
+        });
+    }
+
+    private double overlap(List<VectorSearchResult> primary, List<VectorSearchResult> shadow) {
+        if (primary == null || primary.isEmpty() || shadow == null || shadow.isEmpty()) {
+            return 0d;
+        }
+        java.util.Set<String> primaryIds = primary.stream().map(VectorSearchResult::id)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        java.util.Set<String> shadowIds = shadow.stream().map(VectorSearchResult::id)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        if (primaryIds.isEmpty()) {
+            return 0d;
+        }
+        primaryIds.retainAll(shadowIds);
+        return (double) primaryIds.size() / primary.size();
     }
 
     private static final class FixedObjectProvider<T> implements ObjectProvider<T> {

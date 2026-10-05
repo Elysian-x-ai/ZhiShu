@@ -25,19 +25,29 @@ public class VectorStoreConfigService {
     private final VectorStoreConfigRepository repository;
     private final SecretCryptoService secretCryptoService;
     private final ObjectProvider<MilvusStoreManager> milvusManagerProvider;
+    private final ObjectProvider<VectorStoreRouter> routerProvider;
     private volatile SettingsView currentSettings = SettingsView.defaults();
 
     public VectorStoreConfigService(VectorStoreConfigRepository repository, SecretCryptoService secretCryptoService) {
-        this(repository, secretCryptoService, null);
+        this(repository, secretCryptoService, null, null);
     }
 
     @Autowired
     public VectorStoreConfigService(VectorStoreConfigRepository repository,
                                     SecretCryptoService secretCryptoService,
                                     ObjectProvider<MilvusStoreManager> milvusManagerProvider) {
+        this(repository, secretCryptoService, milvusManagerProvider, null);
+    }
+
+    @Autowired
+    public VectorStoreConfigService(VectorStoreConfigRepository repository,
+                                    SecretCryptoService secretCryptoService,
+                                    ObjectProvider<MilvusStoreManager> milvusManagerProvider,
+                                    ObjectProvider<VectorStoreRouter> routerProvider) {
         this.repository = repository;
         this.secretCryptoService = secretCryptoService;
         this.milvusManagerProvider = milvusManagerProvider;
+        this.routerProvider = routerProvider;
     }
 
     @PostConstruct
@@ -101,6 +111,12 @@ public class VectorStoreConfigService {
                     dimension, item.metricType() == null ? "COSINE" : item.metricType(),
                     item.enabled() == null || item.enabled(), fallback != null && fallback.active(),
                     fallback == null ? "" : fallback.credentialMasked());
+            RuntimeState runtime = currentSettings.runtime();
+            if (Boolean.FALSE.equals(item.enabled())
+                    && (provider.equals(runtime.readProvider()) || provider.equals(runtime.writeProvider())
+                    || provider.equals(runtime.shadowProvider()))) {
+                throw new IllegalArgumentException("不能禁用当前运行路由使用的向量库: " + provider);
+            }
             providers.put(provider, view);
             VectorStoreConfig entity = repository.findByProviderCode(provider).orElseGet(VectorStoreConfig::new);
             entity.setProviderCode(provider);
@@ -140,20 +156,27 @@ public class VectorStoreConfigService {
                 && !"SUCCEEDED".equalsIgnoreCase(currentSettings.runtime().migrationStatus())) {
             throw new IllegalArgumentException("迁移状态必须由迁移任务完成后写入");
         }
+        String shadow = normalizeNullableProvider(request.shadowProvider());
         if (request.dualWrite() && read.equals(write)) {
-            throw new IllegalArgumentException("双写时读库和写库必须代表不同后端");
+            if (shadow == null || shadow.equals(read)) {
+                throw new IllegalArgumentException("读写同库双写时必须指定不同的影子向量库");
+            }
+            validateEnabled(shadow);
+            validateReady(shadow);
+        } else if (shadow != null) {
+            validateEnabled(shadow);
+            validateReady(shadow);
         }
         String migrationStatus = request.migrationStatus() == null || request.migrationStatus().isBlank()
                 ? currentSettings.runtime().migrationStatus() : request.migrationStatus();
-        RuntimeState runtime = new RuntimeState(read, write, request.dualWrite(),
-                normalizeNullableProvider(request.shadowProvider()), migrationStatus);
-        currentSettings = currentSettings.withRuntime(runtime);
+        RuntimeState runtime = new RuntimeState(read, write, request.dualWrite(), shadow, migrationStatus);
+        SettingsView nextSettings = currentSettings.withRuntime(runtime);
         VectorStoreConfig entity = repository.findByProviderCode(ES).orElseGet(VectorStoreConfig::new);
         entity.setProviderCode(ES);
-        entity.setDisplayName(currentSettings.providers().get(ES).displayName());
-        entity.setEndpoint(currentSettings.providers().get(ES).endpoint());
-        entity.setDimension(currentSettings.providers().get(ES).dimension());
-        entity.setEnabled(currentSettings.providers().get(ES).enabled());
+        entity.setDisplayName(nextSettings.providers().get(ES).displayName());
+        entity.setEndpoint(nextSettings.providers().get(ES).endpoint());
+        entity.setDimension(nextSettings.providers().get(ES).dimension());
+        entity.setEnabled(nextSettings.providers().get(ES).enabled());
         entity.setReadProvider(runtime.readProvider());
         entity.setWriteProvider(runtime.writeProvider());
         entity.setDualWrite(runtime.dualWrite());
@@ -161,15 +184,16 @@ public class VectorStoreConfigService {
         entity.setMigrationStatus(runtime.migrationStatus());
         entity.setUpdatedBy(updatedBy);
         repository.save(entity);
+        currentSettings = nextSettings;
         return currentSettings;
     }
 
     public synchronized SettingsView markMigrationSucceeded(String updatedBy) {
         RuntimeState runtime = currentSettings.runtime();
-        currentSettings = currentSettings.withRuntime(new RuntimeState(runtime.readProvider(), runtime.writeProvider(),
+        SettingsView nextSettings = currentSettings.withRuntime(new RuntimeState(runtime.readProvider(), runtime.writeProvider(),
                 runtime.dualWrite(), runtime.shadowProvider(), "SUCCEEDED"));
         VectorStoreConfig entity = repository.findByProviderCode(ES).orElseGet(VectorStoreConfig::new);
-        ProviderView es = currentSettings.providers().get(ES);
+        ProviderView es = nextSettings.providers().get(ES);
         entity.setProviderCode(ES);
         entity.setDisplayName(es.displayName());
         entity.setEndpoint(es.endpoint());
@@ -182,16 +206,35 @@ public class VectorStoreConfigService {
         entity.setMigrationStatus("SUCCEEDED");
         entity.setUpdatedBy(updatedBy == null || updatedBy.isBlank() ? "system" : updatedBy);
         repository.save(entity);
+        currentSettings = nextSettings;
         return currentSettings;
     }
 
     public ConnectivityTestView testConnection(String provider, ConnectionTestRequest request) {
         String normalized = normalizeProvider(provider);
-        validateEnabled(normalized);
         if (request == null || request.endpoint() == null || request.endpoint().isBlank()) {
             throw new IllegalArgumentException("连接测试 endpoint 不能为空");
         }
-        return new ConnectivityTestView(true, normalized + " 配置已接受，实际健康检查由 adapter 执行");
+        ProviderView view = currentSettings.providers().get(normalized);
+        if (view == null) {
+            throw new IllegalArgumentException("不支持的向量库 provider: " + normalized);
+        }
+        if (MILVUS.equals(normalized)) {
+            MilvusStoreManager manager = milvusManagerProvider == null ? null : milvusManagerProvider.getIfAvailable();
+            if (manager == null || !manager.testConnection(new MilvusStoreManager.ConnectionSettings(
+                    true, request.endpoint(), request.credential(), view.databaseName(), view.dimension(),
+                    view.metricType(), null))) {
+                throw new IllegalArgumentException("Milvus 连接健康检查失败");
+            }
+        } else {
+            VectorStoreRouter router = routerProvider == null ? null : routerProvider.getIfAvailable();
+            if (router == null || router.healthByProvider().getOrDefault(ES,
+                    com.yizhaoqi.smartpai.vector.VectorStoreHealth.unavailable("missing")).status()
+                    != com.yizhaoqi.smartpai.vector.VectorStoreHealth.Status.HEALTHY) {
+                throw new IllegalArgumentException("Elasticsearch 连接健康检查失败");
+            }
+        }
+        return new ConnectivityTestView(true, normalized + " 连接健康检查通过");
     }
 
     private void refreshMilvusAdapter() {

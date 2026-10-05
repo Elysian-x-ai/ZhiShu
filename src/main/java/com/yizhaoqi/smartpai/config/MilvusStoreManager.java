@@ -146,6 +146,33 @@ public class MilvusStoreManager {
         }
     }
 
+    /** Probes a candidate connection without replacing the active adapter. */
+    public boolean testConnection(ConnectionSettings settings) {
+        Objects.requireNonNull(settings, "settings");
+        if (!settings.enabled()) {
+            return false;
+        }
+        validate(settings);
+        String modelVersion = resolveModelVersion(settings.modelVersion());
+        ConnectConfig.ConnectConfigBuilder builder = ConnectConfig.builder()
+                .uri(settings.endpoint().trim())
+                .dbName(normalizeDatabase(settings.database()))
+                .connectTimeoutMs(1_000L)
+                .rpcDeadlineMs(1_000L);
+        if (settings.token() != null && !settings.token().isBlank()) {
+            builder.token(settings.token().trim());
+        }
+        MilvusClientV2 probe = new MilvusClientV2(builder.build());
+        try {
+            MilvusVectorStore probeStore = new MilvusVectorStore(
+                    new MilvusConfig.SdkMilvusOperations(probe, settings.metricType()),
+                    settings.dimension(), settings.metricType(), modelVersion);
+            return probeStore.health().status() == VectorStoreHealth.Status.HEALTHY;
+        } finally {
+            closeQuietly(probe);
+        }
+    }
+
     public synchronized void setListener(Consumer<MilvusVectorStore> listener) {
         this.listener = listener;
         notifyListener(store);

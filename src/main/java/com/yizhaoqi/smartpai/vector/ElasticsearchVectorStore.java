@@ -107,14 +107,16 @@ public class ElasticsearchVectorStore implements VectorStore {
                     .map(hit -> {
                         EsDocument source = hit.source();
                         return new VectorSearchResult(
-                                hit.id(), source.getFileMd5(), source.getChunkId(), source.getTextContent(),
+                                stableIdFor(source), source.getFileMd5(), source.getChunkId(), source.getTextContent(),
                                 hit.score() == null ? 0d : hit.score(), source.getUserId(), source.getOrgTag(),
                                 source.isPublic(), source.getPageNumber(), source.getAnchorText(),
                                 query.mode().name());
                     })
                     .toList();
         } catch (Exception exception) {
-            logger.warn("Elasticsearch vector search failed", exception);
+            // Keep provider diagnostics aggregate-only; request text, query vectors and
+            // transport payloads must never be emitted into application logs.
+            logger.warn("Elasticsearch vector search failed: {}", exception.getClass().getSimpleName());
             throw new IllegalStateException("Elasticsearch vector search failed", exception);
         }
     }
@@ -241,10 +243,23 @@ public class ElasticsearchVectorStore implements VectorStore {
 
     private static VectorRecord toVectorRecord(co.elastic.clients.elasticsearch.core.search.Hit<EsDocument> hit) {
         EsDocument source = hit.source();
-        String id = hit.id() == null ? source.getId() : hit.id();
-        return new VectorRecord(id, source.getFileMd5(), source.getChunkId(), source.getTextContent(),
-                source.getPageNumber(), source.getAnchorText(), source.getVector(), source.getModelVersion(),
+        String modelVersion = source.getModelVersion() == null || source.getModelVersion().isBlank()
+                ? "default" : source.getModelVersion().trim();
+        return new VectorRecord(stableIdFor(source), source.getFileMd5(), source.getChunkId(), source.getTextContent(),
+                source.getPageNumber(), source.getAnchorText(), source.getVector(), modelVersion,
                 source.getVector().length, source.getUserId(), source.getOrgTag(), source.isPublic());
+    }
+
+    private static String stableIdFor(EsDocument source) {
+        if (source == null || source.getFileMd5() == null || source.getFileMd5().isBlank()) {
+            throw new IllegalStateException("Elasticsearch vector is missing fileMd5");
+        }
+        String modelVersion = source.getModelVersion() == null || source.getModelVersion().isBlank()
+                ? "default" : source.getModelVersion().trim();
+        if (source.getChunkId() == null || source.getChunkId() < 0) {
+            throw new IllegalStateException("Elasticsearch vector is missing chunkId");
+        }
+        return VectorStoreId.stableId(source.getFileMd5(), source.getChunkId(), modelVersion);
     }
 
     static VectorSearchResult toSearchResult(VectorRecord record, double score, String retrievalMode) {
