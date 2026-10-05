@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -22,6 +23,35 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.mockito.ArgumentCaptor;
 
 class VectorStoreMigrationServiceTest {
+    @Test
+    void asyncStartPersistsPendingTaskAndRejectsConcurrentMigration() {
+        VectorStoreMigrationRepository repository = mock(VectorStoreMigrationRepository.class);
+        ElasticsearchVectorStore source = mock(ElasticsearchVectorStore.class);
+        VectorStoreRouter router = mock(VectorStoreRouter.class);
+        VectorStoreConfigService config = enabledMilvusConfig();
+        AtomicReference<VectorStoreMigration> current = new AtomicReference<>();
+        AtomicReference<Runnable> submitted = new AtomicReference<>();
+        when(repository.findFirstByStatusInOrderByCreatedAtAsc(any())).thenAnswer(invocation -> current.get());
+        when(repository.save(any(VectorStoreMigration.class))).thenAnswer(invocation -> {
+            VectorStoreMigration value = invocation.getArgument(0);
+            if (value.getId() == null) {
+                value.setId(42L);
+            }
+            current.set(value);
+            return value;
+        });
+        VectorStoreMigrationService service = new VectorStoreMigrationService(repository, source, router, config,
+                null, null, new VectorStoreMetrics(), submitted::set);
+
+        VectorStoreMigration pending = service.startAsync("milvus", "admin");
+
+        assertEquals(VectorStoreMigration.Status.PENDING, pending.getStatus());
+        assertEquals(42L, pending.getId());
+        org.junit.jupiter.api.Assertions.assertNotNull(submitted.get());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.startAsync("milvus", "admin"));
+    }
+
     @Test
     void reembedsFromMysqlWhenTargetModelChanges() {
         VectorStoreMigrationRepository repository = mock(VectorStoreMigrationRepository.class);

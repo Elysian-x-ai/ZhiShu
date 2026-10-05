@@ -10,12 +10,13 @@ import com.yizhaoqi.smartpai.vector.VectorRecord;
 import com.yizhaoqi.smartpai.vector.VectorStoreHealth;
 import com.yizhaoqi.smartpai.vector.VectorStoreId;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 /** Migrates an existing ES vector payload into a configured target adapter. */
@@ -28,6 +29,8 @@ public class VectorStoreMigrationService {
     private final DocumentVectorRepository documentVectorRepository;
     private final EmbeddingClient embeddingClient;
     private final VectorStoreMetrics metrics;
+    private final Executor migrationExecutor;
+    private final Object migrationLock = new Object();
 
     public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
                                        ElasticsearchVectorStore elasticsearchVectorStore,
@@ -43,7 +46,18 @@ public class VectorStoreMigrationService {
                                        DocumentVectorRepository documentVectorRepository,
                                        EmbeddingClient embeddingClient) {
         this(repository, elasticsearchVectorStore, router, configService, documentVectorRepository, embeddingClient,
-                new VectorStoreMetrics());
+                new VectorStoreMetrics(), Runnable::run);
+    }
+
+    public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
+                                       ElasticsearchVectorStore elasticsearchVectorStore,
+                                       VectorStoreRouter router,
+                                       VectorStoreConfigService configService,
+                                       DocumentVectorRepository documentVectorRepository,
+                                       EmbeddingClient embeddingClient,
+                                       VectorStoreMetrics metrics) {
+        this(repository, elasticsearchVectorStore, router, configService, documentVectorRepository, embeddingClient,
+                metrics, Runnable::run);
     }
 
     @Autowired
@@ -53,7 +67,8 @@ public class VectorStoreMigrationService {
                                        VectorStoreConfigService configService,
                                        DocumentVectorRepository documentVectorRepository,
                                        EmbeddingClient embeddingClient,
-                                       VectorStoreMetrics metrics) {
+                                       VectorStoreMetrics metrics,
+                                       @Qualifier("vectorMigrationExecutor") Executor migrationExecutor) {
         this.repository = repository;
         this.elasticsearchVectorStore = elasticsearchVectorStore;
         this.router = router;
@@ -61,23 +76,63 @@ public class VectorStoreMigrationService {
         this.documentVectorRepository = documentVectorRepository;
         this.embeddingClient = embeddingClient;
         this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
+        this.migrationExecutor = migrationExecutor == null ? Runnable::run : migrationExecutor;
     }
 
     @Transactional(noRollbackFor = RuntimeException.class)
     public VectorStoreMigration start(String targetProvider, String updatedBy) {
-        String target = targetProvider == null ? "" : targetProvider.trim().toLowerCase();
-        if (!VectorStoreConfigService.MILVUS.equals(target)) {
-            throw new IllegalArgumentException("当前仅支持迁移到 Milvus");
+        synchronized (migrationLock) {
+            rejectExistingRun();
+            VectorStoreMigration migration = createMigration(targetProvider);
+            return executeMigration(migration, updatedBy);
         }
+    }
+
+    /** Starts a durable migration and returns immediately for the admin API. */
+    public VectorStoreMigration startAsync(String targetProvider, String updatedBy) {
+        synchronized (migrationLock) {
+            rejectExistingRun();
+            VectorStoreMigration migration = createMigration(targetProvider);
+            migration.setStatus(VectorStoreMigration.Status.PENDING);
+            migration = repository.save(migration);
+            Long migrationId = migration.getId();
+            if (migrationId == null) {
+                throw new IllegalStateException("迁移任务保存后缺少 ID");
+            }
+            VectorStoreMigration persisted = migration;
+            migrationExecutor.execute(() -> runAsyncMigration(persisted.getId(), updatedBy));
+            return persisted;
+        }
+    }
+
+    private void runAsyncMigration(long migrationId, String updatedBy) {
+        try {
+            synchronized (migrationLock) {
+                VectorStoreMigration migration = get(migrationId);
+                if (migration.getStatus() != VectorStoreMigration.Status.PENDING) {
+                    return;
+                }
+                migration.setStatus(VectorStoreMigration.Status.RUNNING);
+                repository.save(migration);
+                executeMigration(migration, updatedBy);
+            }
+        } catch (RuntimeException failure) {
+            // The worker must never terminate silently; if loading the row itself
+            // failed there is no durable object available to update.
+        }
+    }
+
+    private VectorStoreMigration executeMigration(VectorStoreMigration migration, String updatedBy) {
+        String target = migration.getTargetProvider();
         VectorStoreConfigService.ProviderView targetView = configService.getSettings().providers().get(target);
         if (targetView == null || !targetView.enabled()) {
-            throw new IllegalArgumentException("目标向量库未启用: " + target);
+            migration.setStatus(VectorStoreMigration.Status.FAILED);
+            migration.setLastError("目标向量库未启用: " + target);
+            return repository.save(migration);
         }
-        VectorStoreMigration migration = new VectorStoreMigration();
-        migration.setSourceProvider(VectorStoreConfigService.ES);
-        migration.setTargetProvider(target);
-        migration.setStatus(VectorStoreMigration.Status.RUNNING);
-        migration = repository.save(migration);
+        if (migration.getStatus() == VectorStoreMigration.Status.PENDING) {
+            migration.setStatus(VectorStoreMigration.Status.RUNNING);
+        }
         try {
             List<VectorRecord> records = loadRecordsForTarget(targetView);
             migration.setTotalCount(records.size());
@@ -115,6 +170,34 @@ public class VectorStoreMigrationService {
         }
     }
 
+    private VectorStoreMigration createMigration(String targetProvider) {
+        String target = targetProvider == null ? "" : targetProvider.trim().toLowerCase();
+        if (!VectorStoreConfigService.MILVUS.equals(target)) {
+            throw new IllegalArgumentException("当前仅支持迁移到 Milvus");
+        }
+        VectorStoreConfigService.ProviderView targetView = configService.getSettings().providers().get(target);
+        if (targetView == null || !targetView.enabled()) {
+            throw new IllegalArgumentException("目标向量库未启用: " + target);
+        }
+        VectorStoreMigration migration = new VectorStoreMigration();
+        migration.setSourceProvider(VectorStoreConfigService.ES);
+        migration.setTargetProvider(target);
+        migration.setStatus(VectorStoreMigration.Status.PENDING);
+        return repository.save(migration);
+    }
+
+    private void rejectExistingRun() {
+        rejectExistingRunExcept(null);
+    }
+
+    private void rejectExistingRunExcept(Long allowedId) {
+        VectorStoreMigration running = repository.findFirstByStatusInOrderByCreatedAtAsc(
+                Set.of(VectorStoreMigration.Status.PENDING, VectorStoreMigration.Status.RUNNING));
+        if (running != null && (allowedId == null || !allowedId.equals(running.getId()))) {
+            throw new IllegalStateException("已有迁移任务正在运行: " + running.getId());
+        }
+    }
+
     public VectorStoreMigration get(long id) {
         return repository.findById(id).orElseThrow(() -> new IllegalArgumentException("迁移记录不存在: " + id));
     }
@@ -122,6 +205,13 @@ public class VectorStoreMigrationService {
     /** Resumes a failed migration from its persisted checkpoint. */
     @Transactional(noRollbackFor = RuntimeException.class)
     public VectorStoreMigration retry(long id, String updatedBy) {
+        synchronized (migrationLock) {
+            rejectExistingRunExcept(id);
+            return retryInternal(id, updatedBy);
+        }
+    }
+
+    private VectorStoreMigration retryInternal(long id, String updatedBy) {
         VectorStoreMigration migration = get(id);
         if (migration.getStatus() == VectorStoreMigration.Status.SUCCEEDED) {
             return migration;

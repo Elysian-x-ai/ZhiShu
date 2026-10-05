@@ -423,12 +423,12 @@ public class AdminController {
         validateAdmin(adminUsername);
         try {
             String targetProvider = request == null ? null : request.targetProvider();
-            VectorStoreMigration migration = vectorStoreMigrationService.start(targetProvider, adminUsername);
+            VectorStoreMigration migration = vectorStoreMigrationService.startAsync(targetProvider, adminUsername);
             LogUtils.logUserOperation(adminUsername, "ADMIN_VECTOR_STORE_MIGRATION", "vector_store_migration", "SUCCESS");
             LogUtils.logBusiness("ADMIN_VECTOR_STORE_MIGRATION", adminUsername,
-                    "向量库迁移执行完成，targetProvider=%s，migrationId=%s，status=%s",
+                    "向量库迁移任务已提交，targetProvider=%s，migrationId=%s，status=%s",
                     targetProvider, migration.getId(), migration.getStatus());
-            return ResponseEntity.ok(Map.of("code", 200, "message", "向量库迁移完成",
+            return ResponseEntity.accepted().body(Map.of("code", 202, "message", "向量库迁移任务已提交",
                     "data", migration));
         } catch (IllegalArgumentException exception) {
             LogUtils.logBusinessError("ADMIN_VECTOR_STORE_MIGRATION", adminUsername,
