@@ -62,7 +62,9 @@ public class HybridSearchService {
      * @return 搜索结果列表
      */
     public List<SearchResult> searchWithPermission(String query, String userId, int topK) {
-        logger.debug("开始带权限搜索，查询: {}, 用户ID: {}", query, userId);
+        // Keep user queries out of logs; operational diagnostics are exposed through
+        // aggregate vector-store metrics instead.
+        logger.debug("开始带权限搜索，用户ID: {}", userId);
         try {
             List<String> userEffectiveTags = getUserEffectiveOrgTags(userId);
             String userDbId = getUserDbId(userId);
