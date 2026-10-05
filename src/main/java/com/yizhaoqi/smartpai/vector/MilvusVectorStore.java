@@ -56,6 +56,12 @@ public class MilvusVectorStore implements VectorStore {
 
     @Override
     public List<VectorSearchResult> search(VectorSearchQuery query) {
+        if (query == null || query.queryVector().isEmpty()) {
+            return List.of();
+        }
+        if (query.queryVector().size() != dimension) {
+            throw new IllegalArgumentException("Milvus query vector dimension mismatch: expected " + dimension);
+        }
         String collection = activeCollection();
         return operations.search(collection, query, buildFilterExpression(query));
     }
