@@ -2,8 +2,11 @@ package com.yizhaoqi.smartpai.service;
 
 import com.yizhaoqi.smartpai.model.VectorStoreConfig;
 import com.yizhaoqi.smartpai.repository.VectorStoreConfigRepository;
+import com.yizhaoqi.smartpai.config.MilvusStoreManager;
 import com.yizhaoqi.smartpai.utils.SecretCryptoService;
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -18,11 +21,20 @@ public class VectorStoreConfigService {
 
     private final VectorStoreConfigRepository repository;
     private final SecretCryptoService secretCryptoService;
+    private final ObjectProvider<MilvusStoreManager> milvusManagerProvider;
     private volatile SettingsView currentSettings = SettingsView.defaults();
 
     public VectorStoreConfigService(VectorStoreConfigRepository repository, SecretCryptoService secretCryptoService) {
+        this(repository, secretCryptoService, null);
+    }
+
+    @Autowired
+    public VectorStoreConfigService(VectorStoreConfigRepository repository,
+                                    SecretCryptoService secretCryptoService,
+                                    ObjectProvider<MilvusStoreManager> milvusManagerProvider) {
         this.repository = repository;
         this.secretCryptoService = secretCryptoService;
+        this.milvusManagerProvider = milvusManagerProvider;
     }
 
     @PostConstruct
@@ -59,6 +71,7 @@ public class VectorStoreConfigService {
             }
         }
         currentSettings = new SettingsView(Map.copyOf(providers), runtime);
+        refreshMilvusAdapter();
     }
 
     public synchronized SettingsView updateSettings(UpdateVectorStoreRequest request, String updatedBy) {
@@ -103,6 +116,7 @@ public class VectorStoreConfigService {
             repository.save(entity);
         }
         currentSettings = new SettingsView(Map.copyOf(providers), currentSettings.runtime());
+        refreshMilvusAdapter();
         return currentSettings;
     }
 
@@ -173,6 +187,33 @@ public class VectorStoreConfigService {
             throw new IllegalArgumentException("连接测试 endpoint 不能为空");
         }
         return new ConnectivityTestView(true, normalized + " 配置已接受，实际健康检查由 adapter 执行");
+    }
+
+    private void refreshMilvusAdapter() {
+        if (milvusManagerProvider == null) {
+            return;
+        }
+        MilvusStoreManager manager = milvusManagerProvider.getIfAvailable();
+        if (manager == null) {
+            return;
+        }
+        ProviderView view = currentSettings.providers().get(MILVUS);
+        java.util.Optional<VectorStoreConfig> persisted = repository.findByProviderCode(MILVUS);
+        // Preserve an explicitly enabled startup adapter until an administrator
+        // creates a persisted Milvus row and chooses to disable it.
+        if (view == null || (!view.enabled() && persisted.isEmpty())) {
+            return;
+        }
+        if (!view.enabled()) {
+            manager.disable();
+            return;
+        }
+        String token = persisted
+                .map(VectorStoreConfig::getCredentialCiphertext)
+                .map(secretCryptoService::decrypt)
+                .orElse("");
+        manager.refresh(new MilvusStoreManager.ConnectionSettings(true, view.endpoint(), token,
+                view.databaseName(), view.dimension(), view.metricType(), null));
     }
 
     private void validateEnabled(String provider) {

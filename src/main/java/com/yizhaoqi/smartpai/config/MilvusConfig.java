@@ -1,8 +1,6 @@
 package com.yizhaoqi.smartpai.config;
 
 import com.yizhaoqi.smartpai.vector.MilvusOperations;
-import com.yizhaoqi.smartpai.vector.MilvusVectorStore;
-import io.milvus.v2.client.ConnectConfig;
 import io.milvus.v2.client.MilvusClientV2;
 import io.milvus.v2.common.DataType;
 import io.milvus.v2.common.IndexParam;
@@ -17,11 +15,7 @@ import io.milvus.v2.service.vector.request.data.FloatVec;
 import io.milvus.v2.service.vector.response.QueryResp;
 import io.milvus.v2.service.vector.response.SearchResp;
 import com.google.gson.JsonObject;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,50 +25,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration
 public class MilvusConfig {
-    @Value("${milvus.enabled:false}")
-    private boolean enabled;
-
-    @Value("${milvus.endpoint:http://localhost:19530}")
-    private String endpoint;
-
-    @Value("${milvus.token:}")
-    private String token;
-
-    @Value("${milvus.database:default}")
-    private String database;
-
-    @Value("${milvus.dimension:2048}")
-    private int dimension;
-
-    @Value("${milvus.metric-type:COSINE}")
-    private String metricType;
-
-    @Value("${milvus.model-version:default}")
-    private String modelVersion;
-
-    @Bean(destroyMethod = "close")
-    @ConditionalOnProperty(name = "milvus.enabled", havingValue = "true")
-    public MilvusClientV2 milvusClient() {
-        ConnectConfig.ConnectConfigBuilder builder = ConnectConfig.builder().uri(endpoint).dbName(database);
-        if (token != null && !token.isBlank()) {
-            builder.token(token);
-        }
-        return new MilvusClientV2(builder.build());
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "milvus.enabled", havingValue = "true")
-    public MilvusOperations milvusOperations(ObjectProvider<MilvusClientV2> clientProvider) {
-        MilvusClientV2 client = clientProvider.getIfAvailable();
-        return new SdkMilvusOperations(client, metricType);
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "milvus.enabled", havingValue = "true")
-    public MilvusVectorStore milvusVectorStore(MilvusOperations operations) {
-        return new MilvusVectorStore(operations, dimension, metricType, modelVersion);
-    }
-
     static final class SdkMilvusOperations implements MilvusOperations {
         private final MilvusClientV2 client;
         private final String configuredMetricType;

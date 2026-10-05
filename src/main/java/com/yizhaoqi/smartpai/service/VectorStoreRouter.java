@@ -8,6 +8,7 @@ import com.yizhaoqi.smartpai.vector.VectorStoreCapabilities;
 import com.yizhaoqi.smartpai.vector.VectorStoreHealth;
 import com.yizhaoqi.smartpai.vector.VectorStoreStats;
 import com.yizhaoqi.smartpai.vector.MilvusVectorStore;
+import com.yizhaoqi.smartpai.config.MilvusStoreManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -45,18 +46,37 @@ public class VectorStoreRouter implements VectorStore {
         this(configService, elasticsearchService, milvusProvider, syncTaskProvider, new VectorStoreMetrics());
     }
 
-    @Autowired
     public VectorStoreRouter(VectorStoreConfigService configService,
                              ElasticsearchService elasticsearchService,
                              ObjectProvider<MilvusVectorStore> milvusProvider,
                              ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider,
                              VectorStoreMetrics metrics) {
+        this(configService, elasticsearchService, milvusProvider, syncTaskProvider, metrics, null);
+    }
+
+    @Autowired
+    public VectorStoreRouter(VectorStoreConfigService configService,
+                             ElasticsearchService elasticsearchService,
+                             ObjectProvider<MilvusVectorStore> milvusProvider,
+                             ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider,
+                             VectorStoreMetrics metrics,
+                             ObjectProvider<MilvusStoreManager> milvusManagerProvider) {
         this.configService = configService;
         this.syncTaskProvider = syncTaskProvider;
         this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
         this.stores.put(VectorStoreConfigService.ES, elasticsearchService);
         if (milvusProvider != null) {
             milvusProvider.ifAvailable(store -> registerStore(VectorStoreConfigService.MILVUS, store));
+        }
+        MilvusStoreManager manager = milvusManagerProvider == null ? null : milvusManagerProvider.getIfAvailable();
+        if (manager != null) {
+            manager.setListener(store -> {
+                if (store == null) {
+                    stores.remove(VectorStoreConfigService.MILVUS);
+                } else {
+                    registerStore(VectorStoreConfigService.MILVUS, store);
+                }
+            });
         }
     }
 

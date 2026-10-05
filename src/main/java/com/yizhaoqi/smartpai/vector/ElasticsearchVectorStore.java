@@ -5,11 +5,14 @@ import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.CountResponse;
 import co.elastic.clients.elasticsearch.core.DeleteByQueryRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
+import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.indices.IndicesStatsResponse;
 import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch._types.query_dsl.Operator;
+import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.util.ObjectBuilder;
 import com.yizhaoqi.smartpai.entity.EsDocument;
 import org.slf4j.Logger;
@@ -17,7 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Objects;
 import java.util.List;
 
 @Service("elasticsearchVectorStore")
@@ -110,7 +113,7 @@ public class ElasticsearchVectorStore implements VectorStore {
                     .toList();
         } catch (Exception exception) {
             logger.warn("Elasticsearch vector search failed", exception);
-            return Collections.emptyList();
+            throw new IllegalStateException("Elasticsearch vector search failed", exception);
         }
     }
 
@@ -173,22 +176,49 @@ public class ElasticsearchVectorStore implements VectorStore {
     /** Streams the current ES payload for an administrative migration. */
     public List<VectorRecord> exportAll() {
         try {
-            SearchResponse<EsDocument> response = client.search(request -> request
-                    .index(INDEX_NAME)
-                    .query(query -> query.matchAll(matchAll -> matchAll))
-                    .size(10_000), EsDocument.class);
-            return response.hits().hits().stream()
-                    .filter(hit -> hit.source() != null && hit.source().getVector() != null)
-                    .map(hit -> {
-                        EsDocument source = hit.source();
-                        String id = hit.id() == null ? source.getId() : hit.id();
-                        return new VectorRecord(id, source.getFileMd5(), source.getChunkId(), source.getTextContent(),
-                                source.getPageNumber(), source.getAnchorText(), source.getVector(), source.getModelVersion(),
-                                source.getVector().length, source.getUserId(), source.getOrgTag(), source.isPublic());
-                    }).toList();
+            List<VectorRecord> records = new ArrayList<>();
+            List<FieldValue> searchAfter = null;
+            final int pageSize = 1_000;
+            while (true) {
+                List<FieldValue> cursor = searchAfter;
+                SearchRequest request = SearchRequest.of(builder -> {
+                    builder.index(INDEX_NAME)
+                            .query(query -> query.matchAll(matchAll -> matchAll))
+                            .sort(sort -> sort.field(field -> field.field("_id").order(SortOrder.Asc)))
+                            .size(pageSize);
+                    if (cursor != null && !cursor.isEmpty()) {
+                        builder.searchAfter(cursor);
+                    }
+                    return builder;
+                });
+                SearchResponse<EsDocument> response = client.search(request, EsDocument.class);
+                List<co.elastic.clients.elasticsearch.core.search.Hit<EsDocument>> hits = response.hits().hits();
+                if (hits.isEmpty()) {
+                    break;
+                }
+                hits.stream()
+                        .filter(hit -> hit.source() != null && hit.source().getVector() != null)
+                        .map(ElasticsearchVectorStore::toVectorRecord)
+                        .forEach(records::add);
+                List<FieldValue> next = hits.get(hits.size() - 1).sort();
+                if (hits.size() < pageSize || next == null || next.isEmpty()
+                        || Objects.equals(next, searchAfter)) {
+                    break;
+                }
+                searchAfter = next;
+            }
+            return records;
         } catch (Exception exception) {
             throw new IllegalStateException("Elasticsearch vector export failed", exception);
         }
+    }
+
+    private static VectorRecord toVectorRecord(co.elastic.clients.elasticsearch.core.search.Hit<EsDocument> hit) {
+        EsDocument source = hit.source();
+        String id = hit.id() == null ? source.getId() : hit.id();
+        return new VectorRecord(id, source.getFileMd5(), source.getChunkId(), source.getTextContent(),
+                source.getPageNumber(), source.getAnchorText(), source.getVector(), source.getModelVersion(),
+                source.getVector().length, source.getUserId(), source.getOrgTag(), source.isPublic());
     }
 
     static VectorSearchResult toSearchResult(VectorRecord record, double score, String retrievalMode) {

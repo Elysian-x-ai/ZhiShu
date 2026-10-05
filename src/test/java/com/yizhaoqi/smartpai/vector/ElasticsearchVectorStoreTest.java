@@ -4,14 +4,17 @@ import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
 import co.elastic.clients.elasticsearch.core.CountResponse;
 import co.elastic.clients.elasticsearch._types.ShardStatistics;
+import com.yizhaoqi.smartpai.entity.EsDocument;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
 class ElasticsearchVectorStoreTest {
@@ -64,5 +67,18 @@ class ElasticsearchVectorStoreTest {
         ElasticsearchVectorStore store = new ElasticsearchVectorStore(client);
 
         assertEquals(4L, store.countByFile("file"));
+    }
+
+    @Test
+    void propagatesSearchFailureSoRouterCanFallback() throws Exception {
+        ElasticsearchClient client = mock(ElasticsearchClient.class);
+        doThrow(new RuntimeException("es unavailable")).when(client)
+                .search(any(co.elastic.clients.elasticsearch.core.SearchRequest.class),
+                        org.mockito.ArgumentMatchers.eq(EsDocument.class));
+        ElasticsearchVectorStore store = new ElasticsearchVectorStore(client);
+
+        VectorSearchQuery query = new VectorSearchQuery(List.of(0.1f, 0.2f), "keyword", 3,
+                "user", List.of(), true, VectorSearchQuery.SearchMode.SEMANTIC);
+        assertThrows(IllegalStateException.class, () -> store.search(query));
     }
 }

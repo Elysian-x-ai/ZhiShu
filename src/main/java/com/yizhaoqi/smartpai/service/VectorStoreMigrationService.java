@@ -39,7 +39,7 @@ public class VectorStoreMigrationService {
         this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = RuntimeException.class)
     public VectorStoreMigration start(String targetProvider, String updatedBy) {
         String target = targetProvider == null ? "" : targetProvider.trim().toLowerCase();
         if (!VectorStoreConfigService.MILVUS.equals(target)) {
