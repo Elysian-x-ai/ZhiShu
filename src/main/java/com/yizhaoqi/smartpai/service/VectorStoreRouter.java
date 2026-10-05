@@ -25,6 +25,10 @@ public class VectorStoreRouter implements VectorStore {
     private final Map<String, VectorStore> stores = new ConcurrentHashMap<>();
     private final ObjectProvider<VectorStoreSyncTaskService> syncTaskProvider;
 
+    public VectorStoreRouter(VectorStoreConfigService configService, ElasticsearchService elasticsearchService) {
+        this(configService, elasticsearchService, null, null);
+    }
+
     public VectorStoreRouter(VectorStoreConfigService configService,
                              ElasticsearchService elasticsearchService,
                              ObjectProvider<MilvusVectorStore> milvusProvider) {
@@ -39,7 +43,9 @@ public class VectorStoreRouter implements VectorStore {
         this.configService = configService;
         this.syncTaskProvider = syncTaskProvider;
         this.stores.put(VectorStoreConfigService.ES, elasticsearchService);
-        milvusProvider.ifAvailable(store -> registerStore(VectorStoreConfigService.MILVUS, store));
+        if (milvusProvider != null) {
+            milvusProvider.ifAvailable(store -> registerStore(VectorStoreConfigService.MILVUS, store));
+        }
     }
 
     public VectorStoreRouter(VectorStoreConfigService configService, Map<String, VectorStore> stores) {
