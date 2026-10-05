@@ -155,6 +155,7 @@ public class VectorStoreRouter implements VectorStore {
         try {
             List<VectorSearchResult> results = readStore.search(query);
             recordOperation(provider, "search", started, true);
+            metrics.recordResult(provider, query.mode().name(), results == null ? 0 : results.size());
             // Milvus is semantic-only. Keyword candidates must come from ES so hybrid
             // search still works after the read provider is switched to Milvus.
             if (results.isEmpty() && VectorStoreConfigService.MILVUS.equalsIgnoreCase(provider)
@@ -164,7 +165,10 @@ public class VectorStoreRouter implements VectorStore {
                     return results;
                 }
                 metrics.recordFallback(provider, VectorStoreConfigService.ES);
-                return fallback.search(query);
+                List<VectorSearchResult> fallbackResults = fallback.search(query);
+                metrics.recordResult(VectorStoreConfigService.ES, query.mode().name(),
+                        fallbackResults == null ? 0 : fallbackResults.size());
+                return fallbackResults;
             }
             return results;
         } catch (RuntimeException exception) {
@@ -174,7 +178,10 @@ public class VectorStoreRouter implements VectorStore {
                 throw exception;
             }
             metrics.recordFallback(provider, VectorStoreConfigService.ES);
-            return fallback.search(query);
+            List<VectorSearchResult> fallbackResults = fallback.search(query);
+            metrics.recordResult(VectorStoreConfigService.ES, query.mode().name(),
+                    fallbackResults == null ? 0 : fallbackResults.size());
+            return fallbackResults;
         }
     }
 
@@ -241,6 +248,11 @@ public class VectorStoreRouter implements VectorStore {
         } else {
             store.deleteByFileAndUser(fileMd5, userId);
         }
+    }
+
+    /** Executes a count against one adapter without applying the active read route. */
+    public long countOnProvider(String provider, String fileMd5) {
+        return requiredStore(provider).countByFile(fileMd5);
     }
 
     @Override

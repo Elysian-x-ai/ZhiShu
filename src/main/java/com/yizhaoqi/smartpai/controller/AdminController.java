@@ -409,6 +409,23 @@ public class AdminController {
         }
     }
 
+    @PostMapping("/vector-stores/migration/{id}/retry")
+    public ResponseEntity<?> retryVectorStoreMigration(
+            @RequestHeader("Authorization") String token,
+            @PathVariable long id) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        try {
+            return ResponseEntity.ok(Map.of("code", 200, "message", "向量库迁移重试完成",
+                    "data", vectorStoreMigrationService.retry(id, adminUsername)));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        } catch (Exception exception) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", 500, "message", "向量库迁移重试失败: " + exception.getMessage()));
+        }
+    }
+
     @GetMapping("/model-providers")
     public ResponseEntity<?> getModelProviders(@RequestHeader("Authorization") String token) {
         String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));

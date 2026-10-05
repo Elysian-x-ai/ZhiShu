@@ -25,6 +25,8 @@ public class VectorStoreMetrics {
     private final Map<String, AtomicLong> syncSucceeded = new ConcurrentHashMap<>();
     private final Map<String, AtomicLong> syncFailed = new ConcurrentHashMap<>();
     private final Map<String, MigrationProgress> migrations = new ConcurrentHashMap<>();
+    private final Map<String, ResultCounter> resultCounters = new ConcurrentHashMap<>();
+    private final Map<String, Double> resultOverlap = new ConcurrentHashMap<>();
 
     public void recordOperation(String provider, String operation, Duration duration, boolean success) {
         String key = normalize(provider) + ":" + normalize(operation);
@@ -69,13 +71,30 @@ public class VectorStoreMetrics {
                 Math.max(0L, failedCount), status == null ? "UNKNOWN" : status));
     }
 
+    public void recordResult(String provider, String mode, int resultCount) {
+        ResultCounter counter = resultCounters.computeIfAbsent(
+                normalize(provider) + ":" + normalize(mode), ignored -> new ResultCounter());
+        counter.calls.incrementAndGet();
+        if (resultCount <= 0) {
+            counter.empty.incrementAndGet();
+        }
+    }
+
+    public void recordOverlap(String sourceProvider, String targetProvider, double overlap) {
+        resultOverlap.put(routeKey(sourceProvider, targetProvider),
+                Math.max(0d, Math.min(1d, overlap)));
+    }
+
     public Snapshot snapshot() {
         Map<String, OperationSnapshot> operationSnapshot = new LinkedHashMap<>();
         operations.forEach((key, value) -> operationSnapshot.put(key,
                 new OperationSnapshot(value.calls.get(), value.failures.get(), value.totalNanos.get())));
+        Map<String, Double> emptyRates = new LinkedHashMap<>();
+        resultCounters.forEach((key, value) -> emptyRates.put(key,
+                value.calls.get() == 0 ? 0d : (double) value.empty.get() / value.calls.get()));
         return new Snapshot(operationSnapshot, copyCounters(fallbacks), copyCounters(dualWriteFailures),
                 copyCounters(syncEnqueued), copyCounters(syncSucceeded), copyCounters(syncFailed),
-                new LinkedHashMap<>(migrations));
+                new LinkedHashMap<>(migrations), emptyRates, new LinkedHashMap<>(resultOverlap));
     }
 
     private static Map<String, Long> copyCounters(Map<String, AtomicLong> source) {
@@ -102,6 +121,11 @@ public class VectorStoreMetrics {
         private final AtomicLong totalNanos = new AtomicLong();
     }
 
+    private static final class ResultCounter {
+        private final AtomicLong calls = new AtomicLong();
+        private final AtomicLong empty = new AtomicLong();
+    }
+
     public record OperationSnapshot(long calls, long failures, long totalNanos) {
         public long averageNanos() {
             return calls == 0 ? 0L : totalNanos / calls;
@@ -123,6 +147,8 @@ public class VectorStoreMetrics {
                            Map<String, Long> syncEnqueued,
                            Map<String, Long> syncSucceeded,
                            Map<String, Long> syncFailed,
-                           Map<String, MigrationProgress> migrations) {
+                           Map<String, MigrationProgress> migrations,
+                           Map<String, Double> resultEmptyRates,
+                           Map<String, Double> resultOverlap) {
     }
 }

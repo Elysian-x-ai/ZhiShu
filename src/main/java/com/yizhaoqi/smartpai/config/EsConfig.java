@@ -41,8 +41,8 @@ public class EsConfig {
     @Value("${elasticsearch.insecure-trust-all-certificates:true}")
     private boolean insecureTrustAllCertificates;
 
-    @Bean
-    public ElasticsearchClient elasticsearchClient() {
+    @Bean(destroyMethod = "close")
+    public ElasticsearchTransport elasticsearchTransport() {
         // 创建低级客户端
         RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, scheme));
 
@@ -74,7 +74,11 @@ public class EsConfig {
                 restClient, new JacksonJsonpMapper()
         );
 
-        // 返回高级客户端
+        return transport;
+    }
+
+    @Bean
+    public ElasticsearchClient elasticsearchClient(ElasticsearchTransport transport) {
         return new ElasticsearchClient(transport);
     }
 }

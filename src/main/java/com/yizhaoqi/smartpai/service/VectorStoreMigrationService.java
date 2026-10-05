@@ -4,11 +4,14 @@ import com.yizhaoqi.smartpai.model.VectorStoreMigration;
 import com.yizhaoqi.smartpai.repository.VectorStoreMigrationRepository;
 import com.yizhaoqi.smartpai.vector.ElasticsearchVectorStore;
 import com.yizhaoqi.smartpai.vector.VectorRecord;
+import com.yizhaoqi.smartpai.vector.VectorStoreHealth;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Migrates an existing ES vector payload into a configured target adapter. */
 @Service
@@ -70,6 +73,7 @@ public class VectorStoreMigrationService {
                         migration.getStatus().name());
                 repository.save(migration);
             }
+            validateTarget(target, records);
             migration.setStatus(VectorStoreMigration.Status.SUCCEEDED);
             migration.setLastError(null);
             metrics.recordMigrationProgress(migration.getSourceProvider(), migration.getTargetProvider(),
@@ -86,11 +90,81 @@ public class VectorStoreMigrationService {
                     migration.getTotalCount(), migration.getCheckpoint(), migration.getFailedCount(),
                     migration.getStatus().name());
             repository.save(migration);
-            throw failure;
+            return migration;
         }
     }
 
     public VectorStoreMigration get(long id) {
         return repository.findById(id).orElseThrow(() -> new IllegalArgumentException("迁移记录不存在: " + id));
+    }
+
+    /** Resumes a failed migration from its persisted checkpoint. */
+    @Transactional(noRollbackFor = RuntimeException.class)
+    public VectorStoreMigration retry(long id, String updatedBy) {
+        VectorStoreMigration migration = get(id);
+        if (migration.getStatus() == VectorStoreMigration.Status.SUCCEEDED) {
+            return migration;
+        }
+        if (migration.getStatus() == VectorStoreMigration.Status.RUNNING) {
+            throw new IllegalStateException("迁移任务正在运行: " + id);
+        }
+        String target = migration.getTargetProvider();
+        VectorStoreConfigService.ProviderView targetView = configService.getSettings().providers().get(target);
+        if (targetView == null || !targetView.enabled()) {
+            throw new IllegalArgumentException("目标向量库未启用: " + target);
+        }
+        VectorStoreHealth health = router.healthByProvider().get(target);
+        if (health == null || health.status() != VectorStoreHealth.Status.HEALTHY) {
+            throw new IllegalStateException("目标向量库健康检查未通过: " + target);
+        }
+        migration.setStatus(VectorStoreMigration.Status.RUNNING);
+        repository.save(migration);
+        try {
+            List<VectorRecord> records = elasticsearchVectorStore.exportAll();
+            long checkpoint = Math.max(0L, migration.getCheckpoint());
+            migration.setTotalCount(records.size());
+            for (int offset = (int) Math.min(checkpoint, records.size()); offset < records.size(); offset += 256) {
+                List<VectorRecord> batch = records.subList(offset, Math.min(offset + 256, records.size()));
+                router.upsertOnProvider(target, batch);
+                migration.setSuccessCount(migration.getSuccessCount() + batch.size());
+                migration.setCheckpoint(offset + batch.size());
+                repository.save(migration);
+            }
+            validateTarget(target, records);
+            migration.setStatus(VectorStoreMigration.Status.SUCCEEDED);
+            migration.setLastError(null);
+            repository.save(migration);
+            configService.markMigrationSucceeded(updatedBy);
+            return migration;
+        } catch (RuntimeException failure) {
+            migration.setStatus(VectorStoreMigration.Status.FAILED);
+            migration.setFailedCount(Math.max(1L, migration.getTotalCount() - migration.getSuccessCount()));
+            migration.setLastError(failure.getMessage());
+            repository.save(migration);
+            return migration;
+        }
+    }
+
+    private void validateTarget(String target, List<VectorRecord> records) {
+        Map<String, VectorStoreHealth> healthByProvider = router.healthByProvider();
+        VectorStoreHealth health = healthByProvider == null ? null : healthByProvider.get(target);
+        if (health == null || health.status() != VectorStoreHealth.Status.HEALTHY) {
+            throw new IllegalStateException("迁移校验失败：目标向量库不可用");
+        }
+        Map<String, Long> sourceCounts = records.stream().collect(Collectors.groupingBy(VectorRecord::fileMd5,
+                Collectors.counting()));
+        for (VectorRecord record : records) {
+            if (record.vector() == null || record.vector().length != record.dimension()) {
+                throw new IllegalStateException("迁移校验失败：向量维度不一致");
+            }
+            if (record.fileMd5() == null || record.fileMd5().isBlank() || record.textContent() == null) {
+                throw new IllegalStateException("迁移校验失败：引用字段不完整");
+            }
+        }
+        for (Map.Entry<String, Long> entry : sourceCounts.entrySet()) {
+            if (router.countOnProvider(target, entry.getKey()) < entry.getValue()) {
+                throw new IllegalStateException("迁移校验失败：目标向量库记录数不足");
+            }
+        }
     }
 }

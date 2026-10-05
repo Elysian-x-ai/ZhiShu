@@ -19,6 +19,9 @@ class VectorStoreMetricsTest {
         metrics.recordSyncSucceeded("milvus");
         metrics.recordMigrationStarted("es", "milvus", 10);
         metrics.recordMigrationProgress("es", "milvus", 10, 4, 0, "RUNNING");
+        metrics.recordResult("milvus", "semantic", 0);
+        metrics.recordResult("milvus", "semantic", 2);
+        metrics.recordOverlap("es", "milvus", 0.75d);
 
         VectorStoreMetrics.Snapshot snapshot = metrics.snapshot();
 
@@ -30,5 +33,7 @@ class VectorStoreMetricsTest {
         assertEquals(1, snapshot.syncSucceeded().get("milvus"));
         assertEquals(4, snapshot.migrations().get("es->milvus").checkpoint());
         assertEquals(40, snapshot.migrations().get("es->milvus").progressPercent());
+        assertEquals(0.5d, snapshot.resultEmptyRates().get("milvus:semantic"), 0.0001d);
+        assertEquals(0.75d, snapshot.resultOverlap().get("es->milvus"), 0.0001d);
     }
 }
