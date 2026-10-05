@@ -4,6 +4,7 @@ import com.yizhaoqi.smartpai.exception.CustomException;
 import com.yizhaoqi.smartpai.model.OrganizationTag;
 import com.yizhaoqi.smartpai.model.RechargePackage;
 import com.yizhaoqi.smartpai.model.User;
+import com.yizhaoqi.smartpai.model.VectorStoreMigration;
 import com.yizhaoqi.smartpai.repository.OrganizationTagRepository;
 import com.yizhaoqi.smartpai.repository.RechargePackageRepository;
 import com.yizhaoqi.smartpai.repository.UserRepository;
@@ -333,13 +334,25 @@ public class AdminController {
         String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
         validateAdmin(adminUsername);
         try {
+            int providerCount = request == null || request.providers() == null ? 0 : request.providers().size();
+            VectorStoreConfigService.SettingsView settings = vectorStoreConfigService.updateSettings(request, adminUsername);
+            LogUtils.logUserOperation(adminUsername, "ADMIN_UPDATE_VECTOR_STORES", "vector_store_config", "SUCCESS");
+            LogUtils.logBusiness("ADMIN_UPDATE_VECTOR_STORES", adminUsername,
+                    "向量库配置更新成功，providerCount=%d", providerCount);
             return ResponseEntity.ok(Map.of(
                     "code", 200,
                     "message", "向量库配置更新成功",
-                    "data", vectorStoreConfigService.updateSettings(request, adminUsername)
+                    "data", settings
             ));
         } catch (IllegalArgumentException exception) {
+            LogUtils.logBusinessError("ADMIN_UPDATE_VECTOR_STORES", adminUsername,
+                    "向量库配置更新失败: %s", exception, exception.getMessage());
             return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        } catch (Exception exception) {
+            LogUtils.logBusinessError("ADMIN_UPDATE_VECTOR_STORES", adminUsername,
+                    "向量库配置更新异常: %s", exception, exception.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", 500, "message", "向量库配置更新失败: " + exception.getMessage()));
         }
     }
 
@@ -350,13 +363,25 @@ public class AdminController {
         String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
         validateAdmin(adminUsername);
         try {
+            VectorStoreConfigService.SettingsView settings = vectorStoreConfigService.updateRuntime(request, adminUsername);
+            LogUtils.logUserOperation(adminUsername, "ADMIN_UPDATE_VECTOR_STORES_RUNTIME", "vector_store_runtime", "SUCCESS");
+            LogUtils.logBusiness("ADMIN_UPDATE_VECTOR_STORES_RUNTIME", adminUsername,
+                    "向量库运行状态更新成功，readProvider=%s，writeProvider=%s",
+                    settings.runtime().readProvider(), settings.runtime().writeProvider());
             return ResponseEntity.ok(Map.of(
                     "code", 200,
                     "message", "向量库运行状态更新成功",
-                    "data", vectorStoreConfigService.updateRuntime(request, adminUsername)
+                    "data", settings
             ));
         } catch (IllegalArgumentException exception) {
+            LogUtils.logBusinessError("ADMIN_UPDATE_VECTOR_STORES_RUNTIME", adminUsername,
+                    "向量库运行状态更新失败: %s", exception, exception.getMessage());
             return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        } catch (Exception exception) {
+            LogUtils.logBusinessError("ADMIN_UPDATE_VECTOR_STORES_RUNTIME", adminUsername,
+                    "向量库运行状态更新异常: %s", exception, exception.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", 500, "message", "向量库运行状态更新失败: " + exception.getMessage()));
         }
     }
 
@@ -368,13 +393,25 @@ public class AdminController {
         String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
         validateAdmin(adminUsername);
         try {
+            VectorStoreConfigService.ConnectivityTestView result = vectorStoreConfigService.testConnection(provider, request);
+            LogUtils.logUserOperation(adminUsername, "ADMIN_TEST_VECTOR_STORE_CONNECTION",
+                    "vector_store:" + provider, "SUCCESS");
+            LogUtils.logBusiness("ADMIN_TEST_VECTOR_STORE_CONNECTION", adminUsername,
+                    "向量库连接测试通过，provider=%s", provider);
             return ResponseEntity.ok(Map.of(
                     "code", 200,
                     "message", "向量库连接测试完成",
-                    "data", vectorStoreConfigService.testConnection(provider, request)
+                    "data", result
             ));
         } catch (IllegalArgumentException exception) {
+            LogUtils.logBusinessError("ADMIN_TEST_VECTOR_STORE_CONNECTION", adminUsername,
+                    "向量库连接测试失败，provider=%s: %s", exception, provider, exception.getMessage());
             return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        } catch (Exception exception) {
+            LogUtils.logBusinessError("ADMIN_TEST_VECTOR_STORE_CONNECTION", adminUsername,
+                    "向量库连接测试异常，provider=%s: %s", exception, provider, exception.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", 500, "message", "向量库连接测试失败: " + exception.getMessage()));
         }
     }
 
@@ -385,11 +422,21 @@ public class AdminController {
         String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
         validateAdmin(adminUsername);
         try {
+            String targetProvider = request == null ? null : request.targetProvider();
+            VectorStoreMigration migration = vectorStoreMigrationService.start(targetProvider, adminUsername);
+            LogUtils.logUserOperation(adminUsername, "ADMIN_VECTOR_STORE_MIGRATION", "vector_store_migration", "SUCCESS");
+            LogUtils.logBusiness("ADMIN_VECTOR_STORE_MIGRATION", adminUsername,
+                    "向量库迁移执行完成，targetProvider=%s，migrationId=%s，status=%s",
+                    targetProvider, migration.getId(), migration.getStatus());
             return ResponseEntity.ok(Map.of("code", 200, "message", "向量库迁移完成",
-                    "data", vectorStoreMigrationService.start(request == null ? null : request.targetProvider(), adminUsername)));
+                    "data", migration));
         } catch (IllegalArgumentException exception) {
+            LogUtils.logBusinessError("ADMIN_VECTOR_STORE_MIGRATION", adminUsername,
+                    "向量库迁移参数校验失败: %s", exception, exception.getMessage());
             return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
         } catch (Exception exception) {
+            LogUtils.logBusinessError("ADMIN_VECTOR_STORE_MIGRATION", adminUsername,
+                    "向量库迁移执行失败: %s", exception, exception.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("code", 500, "message", "向量库迁移失败: " + exception.getMessage()));
         }
@@ -402,9 +449,14 @@ public class AdminController {
         String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
         validateAdmin(adminUsername);
         try {
+            VectorStoreMigration migration = vectorStoreMigrationService.get(id);
+            LogUtils.logUserOperation(adminUsername, "ADMIN_GET_VECTOR_STORE_MIGRATION",
+                    "vector_store_migration:" + id, "SUCCESS");
             return ResponseEntity.ok(Map.of("code", 200, "message", "获取迁移状态成功",
-                    "data", vectorStoreMigrationService.get(id)));
+                    "data", migration));
         } catch (IllegalArgumentException exception) {
+            LogUtils.logBusinessError("ADMIN_GET_VECTOR_STORE_MIGRATION", adminUsername,
+                    "获取迁移状态失败，migrationId=%d: %s", exception, id, exception.getMessage());
             return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
         }
     }
@@ -416,11 +468,20 @@ public class AdminController {
         String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
         validateAdmin(adminUsername);
         try {
+            VectorStoreMigration migration = vectorStoreMigrationService.retry(id, adminUsername);
+            LogUtils.logUserOperation(adminUsername, "ADMIN_RETRY_VECTOR_STORE_MIGRATION",
+                    "vector_store_migration:" + id, "SUCCESS");
+            LogUtils.logBusiness("ADMIN_RETRY_VECTOR_STORE_MIGRATION", adminUsername,
+                    "向量库迁移重试完成，migrationId=%d，status=%s", id, migration.getStatus());
             return ResponseEntity.ok(Map.of("code", 200, "message", "向量库迁移重试完成",
-                    "data", vectorStoreMigrationService.retry(id, adminUsername)));
+                    "data", migration));
         } catch (IllegalArgumentException exception) {
+            LogUtils.logBusinessError("ADMIN_RETRY_VECTOR_STORE_MIGRATION", adminUsername,
+                    "向量库迁移重试参数校验失败，migrationId=%d: %s", exception, id, exception.getMessage());
             return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
         } catch (Exception exception) {
+            LogUtils.logBusinessError("ADMIN_RETRY_VECTOR_STORE_MIGRATION", adminUsername,
+                    "向量库迁移重试失败，migrationId=%d: %s", exception, id, exception.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("code", 500, "message", "向量库迁移重试失败: " + exception.getMessage()));
         }
