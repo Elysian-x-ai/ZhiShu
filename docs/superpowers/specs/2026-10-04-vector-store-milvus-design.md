@@ -140,7 +140,7 @@ POST /api/v1/admin/vector-stores/migration
 GET  /api/v1/admin/vector-stores/migration/{id}
 ```
 
-更新配置时必须原子校验：读库必须启用且健康，写库必须启用，Milvus 维度必须匹配当前 Embedding 模型，切换到 Milvus 前必须存在成功的迁移记录。迁移运行中禁止直接切换 Embedding 模型。
+更新配置时必须原子校验：读库必须启用且健康，写库必须启用；默认仍校验 Milvus 维度与当前 Embedding 模型一致，显式配置目标 `model_version` 时允许目标模型使用不同维度，但必须先完成对应的重嵌入迁移后才能切换读取。迁移运行中禁止直接切换 Embedding 模型。
 
 ## 6. Milvus 数据模型
 
