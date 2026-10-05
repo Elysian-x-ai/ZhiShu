@@ -143,6 +143,21 @@ CREATE TABLE vector_store_sync_tasks (
                                     INDEX idx_vector_sync_target (target_provider, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='向量库双写补偿任务';
 
+CREATE TABLE vector_store_migrations (
+                                    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '迁移主键',
+                                    source_provider VARCHAR(64) NOT NULL,
+                                    target_provider VARCHAR(64) NOT NULL,
+                                    total_count BIGINT NOT NULL DEFAULT 0,
+                                    success_count BIGINT NOT NULL DEFAULT 0,
+                                    failed_count BIGINT NOT NULL DEFAULT 0,
+                                    checkpoint BIGINT NOT NULL DEFAULT 0,
+                                    status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+                                    last_error VARCHAR(2000) DEFAULT NULL,
+                                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                                    INDEX idx_vector_migration_status (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='向量库迁移记录';
+
 -- 充值套餐表
 CREATE TABLE recharge_packages (
                                    id INT AUTO_INCREMENT PRIMARY KEY COMMENT '套餐 ID（自增主键）',

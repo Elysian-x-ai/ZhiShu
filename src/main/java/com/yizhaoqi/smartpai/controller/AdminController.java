@@ -16,6 +16,7 @@ import com.yizhaoqi.smartpai.service.UsageQuotaService;
 import com.yizhaoqi.smartpai.service.UserService;
 import com.yizhaoqi.smartpai.service.UserTokenService;
 import com.yizhaoqi.smartpai.service.VectorStoreConfigService;
+import com.yizhaoqi.smartpai.service.VectorStoreMigrationService;
 import com.yizhaoqi.smartpai.utils.JwtUtils;
 import com.yizhaoqi.smartpai.utils.LogUtils;
 import com.yizhaoqi.smartpai.utils.MinioMigrationUtil;
@@ -72,6 +73,9 @@ public class AdminController {
 
     @Autowired
     private VectorStoreConfigService vectorStoreConfigService;
+
+    @Autowired
+    private VectorStoreMigrationService vectorStoreMigrationService;
 
     @Autowired
     private RechargePackageRepository rechargePackageRepository;
@@ -349,6 +353,37 @@ public class AdminController {
                     "message", "向量库连接测试完成",
                     "data", vectorStoreConfigService.testConnection(provider, request)
             ));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        }
+    }
+
+    @PostMapping("/vector-stores/migration")
+    public ResponseEntity<?> migrateVectorStore(
+            @RequestHeader("Authorization") String token,
+            @RequestBody VectorStoreMigrationRequest request) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        try {
+            return ResponseEntity.ok(Map.of("code", 200, "message", "向量库迁移完成",
+                    "data", vectorStoreMigrationService.start(request == null ? null : request.targetProvider(), adminUsername)));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        } catch (Exception exception) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", 500, "message", "向量库迁移失败: " + exception.getMessage()));
+        }
+    }
+
+    @GetMapping("/vector-stores/migration/{id}")
+    public ResponseEntity<?> getVectorStoreMigration(
+            @RequestHeader("Authorization") String token,
+            @PathVariable long id) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        try {
+            return ResponseEntity.ok(Map.of("code", 200, "message", "获取迁移状态成功",
+                    "data", vectorStoreMigrationService.get(id)));
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
         }
@@ -1309,6 +1344,8 @@ record OrgTagUpdateRequest(String name, String description, String parentTag, Lo
 record CreateInviteCodeRequest(String code, Integer maxUses, Integer count) {}
 
 record UpdateInviteCodeRequest(String code, Integer maxUses) {}
+
+record VectorStoreMigrationRequest(String targetProvider) {}
 
 /**
  * 充值套餐请求体

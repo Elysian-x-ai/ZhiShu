@@ -139,6 +139,27 @@ public class VectorStoreConfigService {
         return currentSettings;
     }
 
+    public synchronized SettingsView markMigrationSucceeded(String updatedBy) {
+        RuntimeState runtime = currentSettings.runtime();
+        currentSettings = currentSettings.withRuntime(new RuntimeState(runtime.readProvider(), runtime.writeProvider(),
+                runtime.dualWrite(), runtime.shadowProvider(), "SUCCEEDED"));
+        VectorStoreConfig entity = repository.findByProviderCode(ES).orElseGet(VectorStoreConfig::new);
+        ProviderView es = currentSettings.providers().get(ES);
+        entity.setProviderCode(ES);
+        entity.setDisplayName(es.displayName());
+        entity.setEndpoint(es.endpoint());
+        entity.setDimension(es.dimension());
+        entity.setEnabled(es.enabled());
+        entity.setReadProvider(runtime.readProvider());
+        entity.setWriteProvider(runtime.writeProvider());
+        entity.setDualWrite(runtime.dualWrite());
+        entity.setShadowProvider(runtime.shadowProvider());
+        entity.setMigrationStatus("SUCCEEDED");
+        entity.setUpdatedBy(updatedBy == null || updatedBy.isBlank() ? "system" : updatedBy);
+        repository.save(entity);
+        return currentSettings;
+    }
+
     public ConnectivityTestView testConnection(String provider, ConnectionTestRequest request) {
         String normalized = normalizeProvider(provider);
         validateEnabled(normalized);

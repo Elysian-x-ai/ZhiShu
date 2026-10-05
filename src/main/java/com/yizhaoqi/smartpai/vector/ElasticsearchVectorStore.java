@@ -170,6 +170,27 @@ public class ElasticsearchVectorStore implements VectorStore {
         }
     }
 
+    /** Streams the current ES payload for an administrative migration. */
+    public List<VectorRecord> exportAll() {
+        try {
+            SearchResponse<EsDocument> response = client.search(request -> request
+                    .index(INDEX_NAME)
+                    .query(query -> query.matchAll(matchAll -> matchAll))
+                    .size(10_000), EsDocument.class);
+            return response.hits().hits().stream()
+                    .filter(hit -> hit.source() != null && hit.source().getVector() != null)
+                    .map(hit -> {
+                        EsDocument source = hit.source();
+                        String id = hit.id() == null ? source.getId() : hit.id();
+                        return new VectorRecord(id, source.getFileMd5(), source.getChunkId(), source.getTextContent(),
+                                source.getPageNumber(), source.getAnchorText(), source.getVector(), source.getModelVersion(),
+                                source.getVector().length, source.getUserId(), source.getOrgTag(), source.isPublic());
+                    }).toList();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Elasticsearch vector export failed", exception);
+        }
+    }
+
     static VectorSearchResult toSearchResult(VectorRecord record, double score, String retrievalMode) {
         return new VectorSearchResult(
                 record.id(), record.fileMd5(), record.chunkId(), record.textContent(), score,
