@@ -4,6 +4,7 @@ import com.yizhaoqi.smartpai.vector.MilvusOperations;
 import io.milvus.v2.client.MilvusClientV2;
 import io.milvus.v2.common.DataType;
 import io.milvus.v2.common.IndexParam;
+import io.milvus.orm.iterator.QueryIterator;
 import io.milvus.v2.service.collection.request.CreateCollectionReq;
 import io.milvus.v2.service.collection.request.DescribeCollectionReq;
 import io.milvus.v2.service.collection.request.HasCollectionReq;
@@ -13,10 +14,10 @@ import io.milvus.v2.service.index.request.DescribeIndexReq;
 import io.milvus.v2.service.index.response.DescribeIndexResp;
 import io.milvus.v2.service.vector.request.DeleteReq;
 import io.milvus.v2.service.vector.request.QueryReq;
+import io.milvus.v2.service.vector.request.QueryIteratorReq;
 import io.milvus.v2.service.vector.request.SearchReq;
 import io.milvus.v2.service.vector.request.UpsertReq;
 import io.milvus.v2.service.vector.request.data.FloatVec;
-import io.milvus.v2.service.vector.response.QueryResp;
 import io.milvus.v2.service.vector.response.SearchResp;
 import com.google.gson.JsonObject;
 import org.springframework.context.annotation.Configuration;
@@ -177,13 +178,27 @@ public class MilvusConfig {
         @Override
         public long countByFile(String collectionName, String fileMd5) {
             requireClient();
-            QueryResp response = client.query(QueryReq.builder()
+            QueryIterator iterator = client.queryIterator(QueryIteratorReq.builder()
                     .collectionName(collectionName)
-                    .filter("fileMd5 == '" + escape(fileMd5) + "'")
+                    .expr("fileMd5 == '" + escape(fileMd5) + "'")
                     .outputFields(List.of("id"))
-                    .limit(16384)
+                    .batchSize(1_000)
                     .build());
-            return response == null || response.getQueryResults() == null ? 0L : response.getQueryResults().size();
+            if (iterator == null) {
+                return 0L;
+            }
+            long count = 0L;
+            try {
+                while (true) {
+                    List<io.milvus.response.QueryResultsWrapper.RowRecord> rows = iterator.next();
+                    if (rows == null || rows.isEmpty()) {
+                        return count;
+                    }
+                    count += rows.size();
+                }
+            } finally {
+                iterator.close();
+            }
         }
 
         @Override

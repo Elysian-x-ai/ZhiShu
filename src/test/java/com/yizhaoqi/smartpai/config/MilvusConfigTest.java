@@ -6,11 +6,14 @@ import io.milvus.v2.common.IndexParam;
 import io.milvus.v2.service.collection.request.CreateCollectionReq;
 import io.milvus.v2.service.collection.response.DescribeCollectionResp;
 import io.milvus.v2.service.index.response.DescribeIndexResp;
+import io.milvus.orm.iterator.QueryIterator;
+import io.milvus.response.QueryResultsWrapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -69,6 +72,21 @@ class MilvusConfigTest {
         assertThrows(IllegalArgumentException.class,
                 () -> operations.ensureCollection("knowledge_base__model__3", 3, "NOT_A_METRIC"));
         verify(client, never()).hasCollection(any());
+    }
+
+    @Test
+    void countsAllMatchingRowsThroughMilvusIterator() {
+        MilvusClientV2 client = mock(MilvusClientV2.class);
+        QueryIterator iterator = mock(QueryIterator.class);
+        when(client.queryIterator(any())).thenReturn(iterator);
+        QueryResultsWrapper.RowRecord row = new QueryResultsWrapper.RowRecord();
+        when(iterator.next()).thenReturn(
+                List.of(row, row), List.of(row), List.of());
+
+        MilvusConfig.SdkMilvusOperations operations = new MilvusConfig.SdkMilvusOperations(client, "COSINE");
+
+        assertEquals(3L, operations.countByFile("knowledge_base__model__3", "file"));
+        verify(iterator).close();
     }
 
     private static DescribeCollectionResp collectionWithDimension(int dimension) {
