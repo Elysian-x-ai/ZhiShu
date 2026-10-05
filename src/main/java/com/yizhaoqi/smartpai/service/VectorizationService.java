@@ -2,16 +2,16 @@ package com.yizhaoqi.smartpai.service;
 
 import com.yizhaoqi.smartpai.client.EmbeddingClient;
 import com.yizhaoqi.smartpai.model.DocumentVector;
-import com.yizhaoqi.smartpai.entity.EsDocument;
 import com.yizhaoqi.smartpai.entity.TextChunk;
 import com.yizhaoqi.smartpai.repository.DocumentVectorRepository;
+import com.yizhaoqi.smartpai.vector.VectorRecord;
+import com.yizhaoqi.smartpai.vector.VectorStoreId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.IntStream;
 
 // 向量化服务类
@@ -69,10 +69,10 @@ public class VectorizationService {
             );
             List<float[]> vectors = embeddingResult.vectors();
 
-            // 构建 Elasticsearch 文档并存储
-            List<EsDocument> esDocuments = IntStream.range(0, chunks.size())
-                    .mapToObj(i -> new EsDocument(
-                            UUID.randomUUID().toString(),
+            // 构建厂商无关的向量记录并存储。稳定 ID 使重试和后续双写幂等。
+            List<VectorRecord> vectorRecords = IntStream.range(0, chunks.size())
+                    .mapToObj(i -> new VectorRecord(
+                            VectorStoreId.stableId(fileMd5, chunks.get(i).getChunkId(), embeddingResult.modelVersion()),
                             fileMd5,
                             chunks.get(i).getChunkId(),
                             chunks.get(i).getContent(),
@@ -80,13 +80,14 @@ public class VectorizationService {
                             chunks.get(i).getAnchorText(),
                             vectors.get(i),
                             embeddingResult.modelVersion(),
+                            vectors.get(i).length,
                             userId,
                             orgTag,
                             isPublic
                     ))
                     .toList();
 
-            elasticsearchService.bulkIndex(esDocuments); // 批量存储到 Elasticsearch
+            elasticsearchService.upsertBatch(vectorRecords);
 
             logger.info("向量化完成，fileMd5: {}", fileMd5);
             return new VectorizationUsageResult(

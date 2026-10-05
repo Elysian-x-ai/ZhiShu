@@ -16,4 +16,8 @@ public interface VectorStore {
     VectorStoreHealth health();
 
     VectorStoreCapabilities capabilities();
+
+    default VectorStoreStats stats() {
+        return VectorStoreStats.empty();
+    }
 }

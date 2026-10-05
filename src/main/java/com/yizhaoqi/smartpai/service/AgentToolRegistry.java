@@ -1,10 +1,5 @@
 package com.yizhaoqi.smartpai.service;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
-import co.elastic.clients.elasticsearch._types.DocStats;
-import co.elastic.clients.elasticsearch._types.StoreStats;
-import co.elastic.clients.elasticsearch.indices.IndicesStatsResponse;
-import co.elastic.clients.elasticsearch.indices.stats.IndicesStats;
 import com.yizhaoqi.smartpai.client.DeepSeekClient;
 import com.yizhaoqi.smartpai.entity.SearchResult;
 import com.yizhaoqi.smartpai.model.FileUpload;
@@ -20,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import com.yizhaoqi.smartpai.vector.VectorStoreStats;
 
 @Service
 public class AgentToolRegistry {
@@ -31,7 +27,7 @@ public class AgentToolRegistry {
     private final HybridSearchService hybridSearchService;
     private final DeepSeekClient deepSeekClient;
     private final StringRedisTemplate stringRedisTemplate;
-    private final ElasticsearchClient elasticsearchClient;
+    private final ElasticsearchService elasticsearchService;
     private final FileUploadRepository fileUploadRepository;
     private final List<AgentTool> tools;
     private final Map<String, ToolHandler> handlers;
@@ -39,12 +35,12 @@ public class AgentToolRegistry {
     public AgentToolRegistry(HybridSearchService hybridSearchService,
                              DeepSeekClient deepSeekClient,
                              StringRedisTemplate stringRedisTemplate,
-                             ElasticsearchClient elasticsearchClient,
+                             ElasticsearchService elasticsearchService,
                              FileUploadRepository fileUploadRepository) {
         this.hybridSearchService = hybridSearchService;
         this.deepSeekClient = deepSeekClient;
         this.stringRedisTemplate = stringRedisTemplate;
-        this.elasticsearchClient = elasticsearchClient;
+        this.elasticsearchService = elasticsearchService;
         this.fileUploadRepository = fileUploadRepository;
         this.tools = List.of(
                 searchKnowledgeTool(),
@@ -149,15 +145,12 @@ public class AgentToolRegistry {
                                                       String userId,
                                                       Consumer<String> onChunk) {
         try {
-            IndicesStatsResponse statsResponse = elasticsearchClient.indices().stats(s -> s.index(KNOWLEDGE_INDEX));
-            IndicesStats indexStats = statsResponse.indices().get(KNOWLEDGE_INDEX);
-            DocStats docStats = indexStats != null && indexStats.total() != null ? indexStats.total().docs() : null;
-            StoreStats storeStats = indexStats != null && indexStats.total() != null ? indexStats.total().store() : null;
+            VectorStoreStats vectorStats = elasticsearchService.stats();
 
             long documentCount = fileUploadRepository.count();
-            long fragmentCount = docStats != null ? docStats.count() : 0L;
-            Long deletedFragmentCount = docStats != null ? docStats.deleted() : null;
-            Long storeSizeInBytes = storeStats != null ? storeStats.sizeInBytes() : null;
+            long fragmentCount = vectorStats.fragmentCount();
+            Long deletedFragmentCount = vectorStats.deletedFragmentCount();
+            Long storeSizeInBytes = vectorStats.storeSizeInBytes();
             LocalDateTime latestUpdatedAt = fileUploadRepository.findFirstByOrderByMergedAtDesc()
                     .map(this::resolveLatestUpdatedAt)
                     .orElse(null);
