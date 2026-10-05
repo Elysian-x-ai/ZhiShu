@@ -50,4 +50,15 @@ class VectorStoreConfigServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.updateSettings(
                 new VectorStoreConfigService.UpdateVectorStoreRequest(List.of(milvus)), "admin"));
     }
+
+    @Test
+    void doesNotAllowRuntimeRequestToForgeSuccessfulMigration() {
+        VectorStoreConfigRepository repository = mock(VectorStoreConfigRepository.class);
+        when(repository.findAll()).thenReturn(List.of());
+        VectorStoreConfigService service = new VectorStoreConfigService(repository, mock(SecretCryptoService.class));
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateRuntime(
+                new VectorStoreConfigService.RuntimeUpdateRequest("es", "es", false, "milvus", "SUCCEEDED"),
+                "admin"));
+    }
 }

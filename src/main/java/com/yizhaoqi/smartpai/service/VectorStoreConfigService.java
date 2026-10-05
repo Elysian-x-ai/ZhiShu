@@ -114,14 +114,20 @@ public class VectorStoreConfigService {
         String write = normalizeProvider(request.writeProvider());
         validateEnabled(read);
         validateEnabled(write);
-        if (!ES.equals(read) && !"SUCCEEDED".equalsIgnoreCase(request.migrationStatus())) {
+        if (!ES.equals(read) && !"SUCCEEDED".equalsIgnoreCase(currentSettings.runtime().migrationStatus())) {
             throw new IllegalArgumentException("切换到专业向量库前必须完成迁移");
+        }
+        if ("SUCCEEDED".equalsIgnoreCase(request.migrationStatus())
+                && !"SUCCEEDED".equalsIgnoreCase(currentSettings.runtime().migrationStatus())) {
+            throw new IllegalArgumentException("迁移状态必须由迁移任务完成后写入");
         }
         if (request.dualWrite() && read.equals(write)) {
             throw new IllegalArgumentException("双写时读库和写库必须代表不同后端");
         }
+        String migrationStatus = request.migrationStatus() == null || request.migrationStatus().isBlank()
+                ? currentSettings.runtime().migrationStatus() : request.migrationStatus();
         RuntimeState runtime = new RuntimeState(read, write, request.dualWrite(),
-                normalizeNullableProvider(request.shadowProvider()), request.migrationStatus());
+                normalizeNullableProvider(request.shadowProvider()), migrationStatus);
         currentSettings = currentSettings.withRuntime(runtime);
         VectorStoreConfig entity = repository.findByProviderCode(ES).orElseGet(VectorStoreConfig::new);
         entity.setProviderCode(ES);
