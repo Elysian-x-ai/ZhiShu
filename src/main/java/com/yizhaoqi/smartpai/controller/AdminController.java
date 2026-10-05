@@ -17,6 +17,7 @@ import com.yizhaoqi.smartpai.service.UserService;
 import com.yizhaoqi.smartpai.service.UserTokenService;
 import com.yizhaoqi.smartpai.service.VectorStoreConfigService;
 import com.yizhaoqi.smartpai.service.VectorStoreMigrationService;
+import com.yizhaoqi.smartpai.service.VectorStoreObservabilityService;
 import com.yizhaoqi.smartpai.utils.JwtUtils;
 import com.yizhaoqi.smartpai.utils.LogUtils;
 import com.yizhaoqi.smartpai.utils.MinioMigrationUtil;
@@ -76,6 +77,9 @@ public class AdminController {
 
     @Autowired
     private VectorStoreMigrationService vectorStoreMigrationService;
+
+    @Autowired
+    private VectorStoreObservabilityService vectorStoreObservabilityService;
 
     @Autowired
     private RechargePackageRepository rechargePackageRepository;
@@ -303,6 +307,22 @@ public class AdminController {
                 "code", 200,
                 "message", "获取向量库配置成功",
                 "data", vectorStoreConfigService.getSettings()
+        ));
+    }
+
+    /**
+     * Returns provider health and vector-store operational signals for the admin console.
+     * The snapshot contains aggregate counters only; raw queries, credentials and vectors
+     * are never included.
+     */
+    @GetMapping("/vector-stores/observability")
+    public ResponseEntity<?> getVectorStoreObservability(@RequestHeader("Authorization") String token) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        return ResponseEntity.ok(Map.of(
+                "code", 200,
+                "message", "获取向量库运行指标成功",
+                "data", vectorStoreObservabilityService.snapshot()
         ));
     }
 
