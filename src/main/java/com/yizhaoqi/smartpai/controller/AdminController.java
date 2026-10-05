@@ -15,6 +15,7 @@ import com.yizhaoqi.smartpai.service.UsageDashboardService;
 import com.yizhaoqi.smartpai.service.UsageQuotaService;
 import com.yizhaoqi.smartpai.service.UserService;
 import com.yizhaoqi.smartpai.service.UserTokenService;
+import com.yizhaoqi.smartpai.service.VectorStoreConfigService;
 import com.yizhaoqi.smartpai.utils.JwtUtils;
 import com.yizhaoqi.smartpai.utils.LogUtils;
 import com.yizhaoqi.smartpai.utils.MinioMigrationUtil;
@@ -68,6 +69,9 @@ public class AdminController {
 
     @Autowired
     private ModelProviderConfigService modelProviderConfigService;
+
+    @Autowired
+    private VectorStoreConfigService vectorStoreConfigService;
 
     @Autowired
     private RechargePackageRepository rechargePackageRepository;
@@ -284,6 +288,69 @@ public class AdminController {
             LogUtils.logBusinessError("ADMIN_UPDATE_RATE_LIMITS", adminUsername, "更新限流配置异常: %s", e, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("code", 500, "message", "更新限流配置失败: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/vector-stores")
+    public ResponseEntity<?> getVectorStores(@RequestHeader("Authorization") String token) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        return ResponseEntity.ok(Map.of(
+                "code", 200,
+                "message", "获取向量库配置成功",
+                "data", vectorStoreConfigService.getSettings()
+        ));
+    }
+
+    @PutMapping("/vector-stores")
+    public ResponseEntity<?> updateVectorStores(
+            @RequestHeader("Authorization") String token,
+            @RequestBody VectorStoreConfigService.UpdateVectorStoreRequest request) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        try {
+            return ResponseEntity.ok(Map.of(
+                    "code", 200,
+                    "message", "向量库配置更新成功",
+                    "data", vectorStoreConfigService.updateSettings(request, adminUsername)
+            ));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        }
+    }
+
+    @PutMapping("/vector-stores/runtime")
+    public ResponseEntity<?> updateVectorStoreRuntime(
+            @RequestHeader("Authorization") String token,
+            @RequestBody VectorStoreConfigService.RuntimeUpdateRequest request) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        try {
+            return ResponseEntity.ok(Map.of(
+                    "code", 200,
+                    "message", "向量库运行状态更新成功",
+                    "data", vectorStoreConfigService.updateRuntime(request, adminUsername)
+            ));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
+        }
+    }
+
+    @PostMapping("/vector-stores/{provider}/test")
+    public ResponseEntity<?> testVectorStoreConnection(
+            @RequestHeader("Authorization") String token,
+            @PathVariable String provider,
+            @RequestBody VectorStoreConfigService.ConnectionTestRequest request) {
+        String adminUsername = jwtUtils.extractUsernameFromToken(token.replace("Bearer ", ""));
+        validateAdmin(adminUsername);
+        try {
+            return ResponseEntity.ok(Map.of(
+                    "code", 200,
+                    "message", "向量库连接测试完成",
+                    "data", vectorStoreConfigService.testConnection(provider, request)
+            ));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("code", 400, "message", exception.getMessage()));
         }
     }
 

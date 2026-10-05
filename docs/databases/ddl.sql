@@ -97,6 +97,29 @@ CREATE TABLE model_provider_configs (
                                         KEY idx_model_provider_scope (config_scope)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='运行时模型 Provider 配置表';
 
+CREATE TABLE vector_store_configs (
+                                    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '向量库配置主键',
+                                    provider_code VARCHAR(64) NOT NULL COMMENT '向量库标识：es / milvus',
+                                    display_name VARCHAR(128) NOT NULL COMMENT '展示名称',
+                                    endpoint VARCHAR(512) NOT NULL COMMENT '连接地址',
+                                    database_name VARCHAR(128) DEFAULT NULL COMMENT '数据库或租户名称',
+                                    collection_name VARCHAR(255) DEFAULT NULL COMMENT 'Milvus collection 名称',
+                                    embedding_dimension INT DEFAULT NULL COMMENT '向量维度',
+                                    metric_type VARCHAR(32) DEFAULT NULL COMMENT '距离度量类型',
+                                    credential_ciphertext VARCHAR(2048) DEFAULT NULL COMMENT '加密认证信息',
+                                    enabled BOOLEAN NOT NULL DEFAULT TRUE COMMENT '是否允许使用',
+                                    active BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否作为当前后端',
+                                    read_provider VARCHAR(64) DEFAULT NULL COMMENT '当前读后端',
+                                    write_provider VARCHAR(64) DEFAULT NULL COMMENT '当前写后端',
+                                    dual_write BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否双写',
+                                    shadow_provider VARCHAR(64) DEFAULT NULL COMMENT '影子检索后端',
+                                    migration_status VARCHAR(32) DEFAULT 'IDLE' COMMENT '迁移状态',
+                                    updated_by VARCHAR(255) NOT NULL COMMENT '最后更新人',
+                                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                                    UNIQUE KEY uk_vector_store_provider (provider_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='向量库运行配置';
+
 -- 充值套餐表
 CREATE TABLE recharge_packages (
                                    id INT AUTO_INCREMENT PRIMARY KEY COMMENT '套餐 ID（自增主键）',
