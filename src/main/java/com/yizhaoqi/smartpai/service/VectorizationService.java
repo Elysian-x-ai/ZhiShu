@@ -24,7 +24,7 @@ public class VectorizationService {
     private EmbeddingClient embeddingClient;
 
     @Autowired
-    private ElasticsearchService elasticsearchService;
+    private VectorStoreRouter vectorStoreRouter;
 
     @Autowired
     private DocumentVectorRepository documentVectorRepository;
@@ -87,7 +87,7 @@ public class VectorizationService {
                     ))
                     .toList();
 
-            elasticsearchService.upsertBatch(vectorRecords);
+            vectorStoreRouter.upsertBatch(vectorRecords);
 
             logger.info("向量化完成，fileMd5: {}", fileMd5);
             return new VectorizationUsageResult(

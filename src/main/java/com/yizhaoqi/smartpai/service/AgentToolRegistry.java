@@ -27,7 +27,7 @@ public class AgentToolRegistry {
     private final HybridSearchService hybridSearchService;
     private final DeepSeekClient deepSeekClient;
     private final StringRedisTemplate stringRedisTemplate;
-    private final ElasticsearchService elasticsearchService;
+    private final VectorStoreRouter vectorStoreRouter;
     private final FileUploadRepository fileUploadRepository;
     private final List<AgentTool> tools;
     private final Map<String, ToolHandler> handlers;
@@ -35,12 +35,12 @@ public class AgentToolRegistry {
     public AgentToolRegistry(HybridSearchService hybridSearchService,
                              DeepSeekClient deepSeekClient,
                              StringRedisTemplate stringRedisTemplate,
-                             ElasticsearchService elasticsearchService,
+                             VectorStoreRouter vectorStoreRouter,
                              FileUploadRepository fileUploadRepository) {
         this.hybridSearchService = hybridSearchService;
         this.deepSeekClient = deepSeekClient;
         this.stringRedisTemplate = stringRedisTemplate;
-        this.elasticsearchService = elasticsearchService;
+        this.vectorStoreRouter = vectorStoreRouter;
         this.fileUploadRepository = fileUploadRepository;
         this.tools = List.of(
                 searchKnowledgeTool(),
@@ -145,7 +145,7 @@ public class AgentToolRegistry {
                                                       String userId,
                                                       Consumer<String> onChunk) {
         try {
-            VectorStoreStats vectorStats = elasticsearchService.stats();
+            VectorStoreStats vectorStats = vectorStoreRouter.stats();
 
             long documentCount = fileUploadRepository.count();
             long fragmentCount = vectorStats.fragmentCount();

@@ -70,7 +70,7 @@ public class DocumentService {
     private MinioClient minioClient;
 
     @Autowired
-    private ElasticsearchService elasticsearchService;
+    private VectorStoreRouter vectorStoreRouter;
 
     @Autowired
     private OrgTagCacheService orgTagCacheService;
@@ -117,8 +117,8 @@ public class DocumentService {
             
             // 1. 删除Elasticsearch中的数据
             try {
-                elasticsearchService.deleteByFileMd5(fileMd5);
-                logger.info("成功从Elasticsearch删除文档: {}", fileMd5);
+                vectorStoreRouter.deleteByFile(fileMd5);
+                logger.info("成功从向量库删除文档: {}", fileMd5);
             } catch (Exception e) {
                 logger.error("从Elasticsearch删除文档时出错: {}", fileMd5, e);
                 // 继续删除其他数据
@@ -194,8 +194,8 @@ public class DocumentService {
 
         try (InputStream fileStream = uploadService.getMergedFileStream(fileMd5)) {
             try {
-                elasticsearchService.deleteByFileMd5(fileMd5);
-                logger.info("重建前已清理 Elasticsearch 文档: {}", fileMd5);
+                vectorStoreRouter.deleteByFile(fileMd5);
+                logger.info("重建前已清理向量库文档: {}", fileMd5);
             } catch (Exception e) {
                 logger.warn("重建前清理 Elasticsearch 失败: fileMd5={}, error={}", fileMd5, e.getMessage());
             }
