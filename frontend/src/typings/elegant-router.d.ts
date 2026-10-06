@@ -33,6 +33,7 @@ declare module "@elegant-router/types" {
     "recharge-manage": "/recharge-manage";
     "usage-monitor": "/usage-monitor";
     "user": "/user";
+    "vector-store": "/vector-store";
   };
 
   /**
@@ -80,6 +81,7 @@ declare module "@elegant-router/types" {
     | "recharge-manage"
     | "usage-monitor"
     | "user"
+    | "vector-store"
   >;
 
   /**
@@ -112,6 +114,7 @@ declare module "@elegant-router/types" {
     | "recharge"
     | "usage-monitor"
     | "user"
+    | "vector-store"
   >;
 
   /**

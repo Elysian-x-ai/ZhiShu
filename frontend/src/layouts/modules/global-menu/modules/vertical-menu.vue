@@ -29,7 +29,16 @@ const menuGroups = [
   {
     key: 'management',
     label: { zh: '管理', en: 'Management' },
-    menuKeys: ['chat-history', 'user', 'org-tag', 'model-provider', 'usage-monitor', 'invite-code', 'recharge-manage']
+    menuKeys: [
+      'chat-history',
+      'user',
+      'org-tag',
+      'model-provider',
+      'vector-store',
+      'usage-monitor',
+      'invite-code',
+      'recharge-manage'
+    ]
   }
 ];
 

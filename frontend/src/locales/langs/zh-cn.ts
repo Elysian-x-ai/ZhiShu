@@ -167,6 +167,7 @@ const local: App.I18n.Schema = {
     'invite-code': '邀请码管理',
     'knowledge-base': '知识库',
     'model-provider': '模型配置',
+    'vector-store': '向量库',
     'org-tag': '组织标签',
     'usage-monitor': '用量监控',
     user: '用户管理',

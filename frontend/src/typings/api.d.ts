@@ -277,6 +277,46 @@ declare namespace Api {
       latencyMs: number;
     }
 
+    interface VectorStoreProvider {
+      provider: string;
+      displayName: string;
+      endpoint: string;
+      databaseName: string | null;
+      collectionName: string | null;
+      dimension: number;
+      metricType: string;
+      enabled: boolean;
+      active: boolean;
+      credentialMasked: string;
+      modelVersion: string | null;
+      credentialInput?: string;
+    }
+
+    interface VectorStoreRuntime {
+      readProvider: string;
+      writeProvider: string;
+      dualWrite: boolean;
+      shadowProvider: string | null;
+      migrationStatus: 'IDLE' | 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | string;
+    }
+
+    interface VectorStoreSettings {
+      providers: Record<string, VectorStoreProvider>;
+      runtime: VectorStoreRuntime;
+    }
+
+    interface VectorStoreMigration {
+      id: number;
+      sourceProvider: string;
+      targetProvider: string;
+      status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | string;
+      totalCount: number;
+      successCount: number;
+      failedCount: number;
+      checkpoint: number;
+      lastError: string | null;
+    }
+
     interface UsageTrendPoint {
       day: string;
       chatRequestCount: number;

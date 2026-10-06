@@ -190,5 +190,17 @@ export const generatedRoutes: GeneratedRoute[] = [
       icon: 'solar:users-group-two-rounded-line-duotone',
       roles: ['ADMIN']
     }
+  },
+  {
+    name: 'vector-store',
+    path: '/vector-store',
+    component: 'layout.base$view.vector-store',
+    meta: {
+      title: 'vector-store',
+      i18nKey: 'route.vector-store',
+      icon: 'carbon:network-3',
+      roles: ['ADMIN'],
+      order: 6
+    }
   }
 ];

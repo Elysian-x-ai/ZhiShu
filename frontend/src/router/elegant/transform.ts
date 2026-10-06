@@ -178,7 +178,8 @@ const routeMap: RouteMap = {
   "recharge": "/recharge",
   "recharge-manage": "/recharge-manage",
   "usage-monitor": "/usage-monitor",
-  "user": "/user"
+  "user": "/user",
+  "vector-store": "/vector-store"
 };
 
 /**
