@@ -32,7 +32,6 @@ public class VectorStoreConfigService {
         this(repository, secretCryptoService, null, null);
     }
 
-    @Autowired
     public VectorStoreConfigService(VectorStoreConfigRepository repository,
                                     SecretCryptoService secretCryptoService,
                                     ObjectProvider<MilvusStoreManager> milvusManagerProvider) {
