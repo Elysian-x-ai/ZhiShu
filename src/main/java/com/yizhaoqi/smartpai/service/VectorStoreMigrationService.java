@@ -29,6 +29,7 @@ public class VectorStoreMigrationService {
     private final DocumentVectorRepository documentVectorRepository;
     private final EmbeddingClient embeddingClient;
     private final VectorStoreMetrics metrics;
+    private final VectorStoreMigrationAclValidator aclValidator;
     private final Executor migrationExecutor;
     private final Object migrationLock = new Object();
 
@@ -60,7 +61,6 @@ public class VectorStoreMigrationService {
                 metrics, Runnable::run);
     }
 
-    @Autowired
     public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
                                        ElasticsearchVectorStore elasticsearchVectorStore,
                                        VectorStoreRouter router,
@@ -69,6 +69,20 @@ public class VectorStoreMigrationService {
                                        EmbeddingClient embeddingClient,
                                        VectorStoreMetrics metrics,
                                        @Qualifier("vectorMigrationExecutor") Executor migrationExecutor) {
+        this(repository, elasticsearchVectorStore, router, configService, documentVectorRepository,
+                embeddingClient, metrics, migrationExecutor, null);
+    }
+
+    @Autowired
+    public VectorStoreMigrationService(VectorStoreMigrationRepository repository,
+                                       ElasticsearchVectorStore elasticsearchVectorStore,
+                                       VectorStoreRouter router,
+                                       VectorStoreConfigService configService,
+                                       DocumentVectorRepository documentVectorRepository,
+                                       EmbeddingClient embeddingClient,
+                                       VectorStoreMetrics metrics,
+                                       @Qualifier("vectorMigrationExecutor") Executor migrationExecutor,
+                                       VectorStoreMigrationAclValidator aclValidator) {
         this.repository = repository;
         this.elasticsearchVectorStore = elasticsearchVectorStore;
         this.router = router;
@@ -77,6 +91,7 @@ public class VectorStoreMigrationService {
         this.embeddingClient = embeddingClient;
         this.metrics = metrics == null ? new VectorStoreMetrics() : metrics;
         this.migrationExecutor = migrationExecutor == null ? Runnable::run : migrationExecutor;
+        this.aclValidator = aclValidator;
     }
 
     @Transactional(noRollbackFor = RuntimeException.class)
@@ -150,6 +165,9 @@ public class VectorStoreMigrationService {
                 repository.save(migration);
             }
             validateTarget(target, records);
+            if (aclValidator != null) {
+                aclValidator.validate(target, records);
+            }
             migration.setStatus(VectorStoreMigration.Status.SUCCEEDED);
             migration.setLastError(null);
             metrics.recordMigrationProgress(migration.getSourceProvider(), migration.getTargetProvider(),
@@ -242,6 +260,9 @@ public class VectorStoreMigrationService {
                 repository.save(migration);
             }
             validateTarget(target, records);
+            if (aclValidator != null) {
+                aclValidator.validate(target, records);
+            }
             migration.setStatus(VectorStoreMigration.Status.SUCCEEDED);
             migration.setLastError(null);
             repository.save(migration);

@@ -189,6 +189,26 @@ public class VectorStoreRouter implements VectorStore {
         }
     }
 
+    /**
+     * Executes a query against exactly the named adapter without ES fallback.
+     * Migration validation uses this boundary so a source result cannot mask a
+     * target adapter's ACL or citation failure.
+     */
+    public List<VectorSearchResult> searchOnProviderStrict(String provider, VectorSearchQuery query) {
+        VectorStore store = requiredStore(provider);
+        long started = System.nanoTime();
+        try {
+            List<VectorSearchResult> results = store.search(query);
+            results = results == null ? List.of() : results;
+            recordOperation(provider, "search-strict", started, true);
+            metrics.recordResult(provider, query.mode().name(), results.size());
+            return results;
+        } catch (RuntimeException failure) {
+            recordOperation(provider, "search-strict", started, false);
+            throw failure;
+        }
+    }
+
     @Override
     public void deleteByFile(String fileMd5) {
         VectorStoreConfigService.RuntimeState runtime = configService.getSettings().runtime();

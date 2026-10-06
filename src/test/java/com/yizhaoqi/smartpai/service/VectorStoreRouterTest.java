@@ -57,4 +57,18 @@ class VectorStoreRouterTest {
         assertEquals(List.of(result), router.search(query));
         verify(es).search(query);
     }
+
+    @Test
+    void strictProviderSearchDoesNotFallBackToEs() {
+        VectorStoreConfigService config = mock(VectorStoreConfigService.class);
+        VectorStore es = mock(VectorStore.class);
+        org.mockito.Mockito.when(config.getSettings()).thenReturn(VectorStoreConfigService.SettingsView.defaults());
+        VectorStoreRouter router = new VectorStoreRouter(config, Map.of("es", es));
+        VectorSearchQuery query = new VectorSearchQuery(List.of(1f), "q", 3, "u", List.of(), true,
+                VectorSearchQuery.SearchMode.SEMANTIC);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> router.searchOnProviderStrict("milvus", query));
+        verify(es, org.mockito.Mockito.never()).search(query);
+    }
 }
