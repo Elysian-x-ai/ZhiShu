@@ -261,6 +261,7 @@ public class VectorStoreConfigService {
         if (!view.enabled()) {
             manager.disable();
             setMilvusActive(false);
+            persistMilvusActive(false);
             return;
         }
         String token = persisted
@@ -275,6 +276,7 @@ public class VectorStoreConfigService {
             // avoid a second health probe here that could discard a valid adapter
             // during a transient network blip.
             setMilvusActive(true);
+            persistMilvusActive(true);
         } catch (RuntimeException failure) {
             // Configuration is durable and can be retried later, while an
             // unavailable optional backend must not break the ES-only path.
@@ -289,6 +291,7 @@ public class VectorStoreConfigService {
                 }
             }
             setMilvusActive(false);
+            persistMilvusActive(false);
         }
     }
 
@@ -323,6 +326,25 @@ public class VectorStoreConfigService {
                 current.databaseName(), current.collectionName(), current.dimension(), current.metricType(),
                 current.enabled(), active, current.credentialMasked(), current.modelVersion()));
         currentSettings = new SettingsView(Map.copyOf(providers), currentSettings.runtime());
+    }
+
+    private void persistMilvusActive(boolean active) {
+        try {
+            repository.findByProviderCode(MILVUS).ifPresent(entity -> {
+                if (entity.isActive() == active) {
+                    return;
+                }
+                entity.setActive(active);
+                if (entity.getUpdatedBy() == null || entity.getUpdatedBy().isBlank()) {
+                    entity.setUpdatedBy("system");
+                }
+                repository.save(entity);
+            });
+        } catch (RuntimeException failure) {
+            // Health status is useful across restarts, but a persistence failure
+            // must not take down an otherwise usable vector-store adapter.
+            logger.warn("Failed to persist Milvus adapter status: {}", failure.getMessage());
+        }
     }
 
     private String normalizeProvider(String provider) {

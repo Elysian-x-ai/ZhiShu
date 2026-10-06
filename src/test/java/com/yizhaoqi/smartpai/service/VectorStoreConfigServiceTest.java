@@ -98,6 +98,31 @@ class VectorStoreConfigServiceTest {
     }
 
     @Test
+    void persistsMilvusActiveStatusAfterSuccessfulRefresh() {
+        VectorStoreConfigRepository repository = mock(VectorStoreConfigRepository.class);
+        SecretCryptoService crypto = mock(SecretCryptoService.class);
+        MilvusStoreManager manager = mock(MilvusStoreManager.class);
+        ObjectProvider<MilvusStoreManager> provider = mock(ObjectProvider.class);
+        VectorStoreConfig persisted = new VectorStoreConfig();
+        persisted.setProviderCode("milvus");
+        persisted.setActive(false);
+        persisted.setUpdatedBy("admin");
+
+        when(repository.findByProviderCode("milvus")).thenReturn(Optional.of(persisted));
+        when(repository.findByProviderCode("es")).thenReturn(Optional.empty());
+        when(repository.save(org.mockito.ArgumentMatchers.any(VectorStoreConfig.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(provider.getIfAvailable()).thenReturn(manager);
+
+        VectorStoreConfigService service = new VectorStoreConfigService(repository, crypto, provider);
+        service.updateSettings(new VectorStoreConfigService.UpdateVectorStoreRequest(List.of(
+                new VectorStoreConfigService.ProviderUpsertRequest("milvus", "http://localhost:19530", "default",
+                        "knowledge_base", 2048, "COSINE", null, true))), "admin");
+
+        org.junit.jupiter.api.Assertions.assertTrue(persisted.isActive());
+    }
+
+    @Test
     void failedMilvusRefreshDoesNotDisableAnExistingAdapter() {
         VectorStoreConfigRepository repository = mock(VectorStoreConfigRepository.class);
         SecretCryptoService crypto = mock(SecretCryptoService.class);

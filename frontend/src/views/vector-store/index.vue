@@ -72,19 +72,24 @@ function providerPayload(item: Api.Admin.VectorStoreProvider) {
   };
 }
 
-async function saveSettings() {
-  if (!settings.value) return;
+async function saveSettings(): Promise<boolean> {
+  if (!settings.value) return false;
   saving.value = true;
-  const { error, data } = await request<Api.Admin.VectorStoreSettings>({
-    url: '/admin/vector-stores',
-    method: 'put',
-    data: { providers: providers.value.map(providerPayload) }
-  });
-  if (!error && data) {
-    settings.value = cloneSettings(data);
-    window.$message?.success('向量库配置已保存');
+  try {
+    const { error, data } = await request<Api.Admin.VectorStoreSettings>({
+      url: '/admin/vector-stores',
+      method: 'put',
+      data: { providers: providers.value.map(providerPayload) }
+    });
+    if (!error && data) {
+      settings.value = cloneSettings(data);
+      window.$message?.success('向量库配置已保存');
+      return true;
+    }
+    return false;
+  } finally {
+    saving.value = false;
   }
-  saving.value = false;
 }
 
 async function testConnection(item: Api.Admin.VectorStoreProvider) {
@@ -99,18 +104,30 @@ async function testConnection(item: Api.Admin.VectorStoreProvider) {
 }
 
 async function startMigration() {
+  if (!milvusEnabled.value || !milvusActive.value || migrating.value) return;
   migrating.value = true;
-  const { error, data } = await request<Api.Admin.VectorStoreMigration>({
-    url: '/admin/vector-stores/migration',
-    method: 'post',
-    data: { targetProvider: 'milvus' }
-  });
-  if (!error && data) {
-    migration.value = data;
-    window.$message?.success(`迁移任务已提交（任务 ${data.id}）`);
-    await loadSettings();
+  try {
+    // The switch edits the in-memory form only. Persist it before starting the
+    // server-side task so the migration worker observes the same enabled state.
+    if (!(await saveSettings())) return;
+    if (!milvusActive.value) {
+      window.$message?.error('Milvus 适配器未就绪，请先检查连接配置');
+      return;
+    }
+
+    const { error, data } = await request<Api.Admin.VectorStoreMigration>({
+      url: '/admin/vector-stores/migration',
+      method: 'post',
+      data: { targetProvider: 'milvus' }
+    });
+    if (!error && data) {
+      migration.value = data;
+      window.$message?.success(`迁移任务已提交（任务 ${data.id}）`);
+      await loadSettings();
+    }
+  } finally {
+    migrating.value = false;
   }
-  migrating.value = false;
 }
 
 async function switchToMilvus() {
@@ -232,7 +249,9 @@ onMounted(loadSettings);
           <div class="runtime-header">
             <div>
               <div class="section-title">运行路由</div>
-              <div class="section-description">读取和写入路由独立保存，切换到 Milvus 前必须完成迁移。</div>
+              <div class="section-description">
+                读取和写入路由独立保存。点击迁移时会先保存当前向量库配置，再提交迁移任务。
+              </div>
             </div>
             <NButton type="primary" :loading="saving" @click="saveSettings">保存向量库配置</NButton>
           </div>
@@ -259,7 +278,7 @@ onMounted(loadSettings);
             <NButton
               secondary
               :loading="migrating"
-              :disabled="!milvusEnabled || milvusActive || migrating"
+              :disabled="!milvusEnabled || !milvusActive || migrating"
               @click="startMigration"
             >
               迁移 ES 向量到 Milvus
